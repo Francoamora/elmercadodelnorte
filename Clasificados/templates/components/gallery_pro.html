@@ -1,0 +1,54 @@
+{# expects: objeto anuncio con .portada y related .imagenes (# imagen.imagen.url) #}
+{% load static %}
+
+<link rel="stylesheet" href="{% static 'css/gallery-pro.css' %}">
+<div id="gallery" class="gp-gallery" data-gallery>
+  <div class="gp-main">
+    {% if anuncio.portada %}
+      <img class="gp-main-img" src="{{ anuncio.portada.url }}" alt="{{ anuncio.titulo }}" data-index="0" loading="eager">
+    {% else %}
+      {% with first=anuncio.imagenes.all|first %}
+        {% if first %}
+          <img class="gp-main-img" src="{{ first.imagen.url }}" alt="{{ anuncio.titulo }}" data-index="0" loading="eager">
+        {% else %}
+          <div class="gp-empty">Sin imágenes</div>
+        {% endif %}
+      {% endwith %}
+    {% endif %}
+
+    <button class="gp-zoom-btn" type="button" data-open-fullscreen aria-label="Ver a pantalla completa">
+      <i class="bi bi-arrows-fullscreen"></i>
+    </button>
+  </div>
+
+  <div class="gp-thumbs">
+    {% if anuncio.portada %}
+      <button class="gp-thumb is-active" data-index="0" data-src="{{ anuncio.portada.url }}">
+        <img src="{{ anuncio.portada.url }}" alt="Miniatura 0" loading="lazy">
+      </button>
+    {% endif %}
+    {% for img in anuncio.imagenes.all %}
+      {# Evitamos repetir si la portada también está en imagenes #}
+      {% if not anuncio.portada or img.imagen.url != anuncio.portada.url %}
+      <button class="gp-thumb{% if not anuncio.portada and forloop.first %} is-active{% endif %}" data-index="{{ forloop.counter0|add:1 }}" data-src="{{ img.imagen.url }}">
+        <img src="{{ img.imagen.url }}" alt="Miniatura {{ forloop.counter }}" loading="lazy">
+      </button>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+
+{# Fullscreen modal #}
+<div class="gp-modal" hidden data-modal>
+  <div class="gp-modal-backdrop" data-close-fullscreen></div>
+  <div class="gp-modal-content" role="dialog" aria-modal="true" aria-label="Galería a pantalla completa">
+    <button class="gp-close" type="button" data-close-fullscreen aria-label="Cerrar">
+      <i class="bi bi-x-lg"></i>
+    </button>
+    <button class="gp-nav gp-prev" type="button" data-prev aria-label="Anterior"><i class="bi bi-chevron-left"></i></button>
+    <img class="gp-modal-img" src="" alt="{{ anuncio.titulo }}">
+    <button class="gp-nav gp-next" type="button" data-next aria-label="Siguiente"><i class="bi bi-chevron-right"></i></button>
+  </div>
+</div>
+
+<script src="{% static 'js/gallery-pro.js' %}" defer></script>

@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg-info/
+.env
+.venv/
+venv/
+pip-wheel-metadata/
+*.log
+
+# Django
+db.sqlite3
+/staticfiles/
+/media/
+*.sqlite3
+instance/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Node (si aplica)
+node_modules/
+dist/
+build/
+
+# Tests
+.coverage
+htmlcov/
+pytest_cache/

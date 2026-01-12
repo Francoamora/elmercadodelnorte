@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load moneda %}
+
+{% block title %}Mis alertas — Publicalo{% endblock %}
+
+{% block content %}
+<a class="btn btn-sm btn-outline-light mb-3" href="/">← Volver</a>
+
+<div class="d-flex align-items-center justify-content-between mb-2">
+  <h1 class="h5 m-0">Mis alertas de búsqueda</h1>
+</div>
+
+{% if not alertas %}
+  <div class="card">
+    <div class="card-body">
+      <p class="mb-0 text-secondary">No tenés alertas aún. Guardá una desde la home usando “Guardar búsqueda”.</p>
+    </div>
+  </div>
+{% else %}
+  <div class="row g-3">
+    {% for a in alertas %}
+      <div class="col-12 col-md-6">
+        <div class="card h-100">
+          <div class="card-body">
+            <div class="d-flex align-items-start justify-content-between">
+              <strong>Alerta #{{ a.id }}</strong>
+              {% if a.activo %}
+                <span class="badge bg-success">Activa</span>
+              {% else %}
+                <span class="badge bg-secondary">Pausada</span>
+              {% endif %}
+            </div>
+
+            <div class="small text-secondary mt-1">
+              {% if a.q %}Texto: <span class="text-white">{{ a.q }}</span><br>{% endif %}
+              {% if a.categoria %}Categoría: <span class="text-white">{{ a.categoria.nombre }}</span><br>{% endif %}
+              {% if a.precio_min %}Mín: <span class="text-white">{{ a.precio_min|moneda:"ARS" }}</span> {% endif %}
+              {% if a.precio_max %} | Máx: <span class="text-white">{{ a.precio_max|moneda:"ARS" }}</span>{% endif %}
+              {% if a.periodicidad %}<br>Frecuencia: <span class="text-white">{{ a.periodicidad }}</span>{% endif %}
+            </div>
+          </div>
+          <div class="card-footer d-flex gap-2 justify-content-end">
+            <form method="post" action="{% url 'App1:alerta_toggle' a.id %}">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-light" type="submit">
+                {% if a.activo %}Pausar{% else %}Activar{% endif %}
+              </button>
+            </form>
+            <form method="post" action="{% url 'App1:alerta_eliminar' a.id %}" onsubmit="return confirm('¿Eliminar esta alerta?');">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger" type="submit">Eliminar</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

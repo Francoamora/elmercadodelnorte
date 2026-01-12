@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Mensajes{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/chat.css' %}?v={{ STATIC_VERSION|default:'20250829' }}">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h4 class="m-0">Mensajes</h4>
+  <a class="btn btn-sm btn-outline-light" href="{% url 'App1:home' %}">
+    <i class="bi bi-arrow-left"></i> Volver al inicio
+  </a>
+</div>
+
+<div class="msg-layout">
+  <!-- Columna izquierda: lista -->
+  <aside class="panel">
+    <div class="p-3 border-bottom">
+      <strong>Conversaciones</strong>
+    </div>
+
+    <div class="thread-list" role="list" aria-label="Lista de conversaciones">
+      {% for c in conversaciones %}
+        <a class="thread-item {% if conv and c.conv.id == conv.id %}active{% endif %}"
+           href="{% url 'mensajeria:inbox' %}?c={{ c.conv.id }}"
+           role="listitem"
+           {% if conv and c.conv.id == conv.id %}aria-current="true"{% endif %}>
+          <div class="avatar" aria-hidden="true">{{ c.other.username|default:"U"|first|upper }}</div>
+          <div class="min-w-0">
+            <div class="d-flex align-items-center gap-2">
+              <div class="thread-title">
+                {% if c.conv.anuncio and c.conv.anuncio.titulo %}{{ c.conv.anuncio.titulo }}{% else %}(sin anuncio){% endif %}
+              </div>
+              {% if c.conv.anuncio and c.conv.anuncio.categoria %}
+                <span class="pill">{{ c.conv.anuncio.categoria.nombre|default:"" }}</span>
+              {% else %}
+                <span class="pill">General</span>
+              {% endif %}
+            </div>
+            <div class="thread-meta">
+              Con: @{{ c.other.username }}{% if c.last %} · {{ c.last.creado|date:"d/m H:i" }}{% endif %}
+            </div>
+            {% if c.last %}
+              <div class="thread-snippet">
+                {% if c.last.cuerpo %}
+                  “{{ c.last.cuerpo|truncatechars:50 }}”
+                {% elif c.last.adjunto %}
+                  📎 Archivo adjunto
+                {% endif %}
+              </div>
+            {% endif %}
+          </div>
+          <div class="ms-auto d-flex align-items-center gap-2">
+            {% if c.unread %}
+              <span class="badge bg-primary">{{ c.unread }}</span>
+            {% endif %}
+            <i class="bi bi-chevron-right opacity-50"></i>
+          </div>
+        </a>
+      {% empty %}
+        <div class="p-3 text-secondary">No tenés conversaciones todavía.</div>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <!-- Columna centro: hilo -->
+  <section class="panel p-0">
+    {% include "mensajeria/_thread_body.html" %}
+  </section>
+
+  <!-- Columna derecha: ficha del anuncio/usuario -->
+  <aside class="panel aside-right">
+    {% if conv %}
+      <div class="p-3">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <div class="avatar">{{ other.username|default:"U"|first|upper }}</div>
+          <div>
+            <strong>@{{ other.username }}</strong><br>
+            <span class="text-muted small">Miembro desde {{ other.date_joined|date:"M Y" }}</span>
+          </div>
+        </div>
+        {% if conv.anuncio %}
+          <hr>
+          <div class="mb-2 text-secondary">Anuncio</div>
+          <div class="fw-semibold mb-2">{{ conv.anuncio.titulo }}</div>
+          <a href="{{ conv.anuncio.get_absolute_url }}" class="btn btn-sm btn-outline-light">
+            <i class="bi bi-eye"></i> Ver anuncio
+          </a>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="p-3 text-secondary">Seleccioná una conversación.</div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/chat-thread.js' %}?v={{ STATIC_VERSION|default:'20250829' }}" defer></script>
+{% endblock %}

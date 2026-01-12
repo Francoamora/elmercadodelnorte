@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% load static forms_extras %}
+
+{% block title %}Crear cuenta — Publicalo{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-md-6 col-lg-5">
+    <div class="card shadow-soft">
+      <div class="card-body">
+        <h1 class="h5 mb-3">Crear cuenta</h1>
+
+        <form method="post" novalidate id="signupForm">
+          {% csrf_token %}
+
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+          {% endif %}
+
+          <div class="row g-2">
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="{{ form.first_name.id_for_label }}">Nombre</label>
+              {{ form.first_name|add_class:"form-control" }}
+              {% if form.first_name.errors %}
+                <div class="text-danger small mt-1">{{ form.first_name.errors }}</div>
+              {% endif %}
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label" for="{{ form.last_name.id_for_label }}">Apellido</label>
+              {{ form.last_name|add_class:"form-control" }}
+              {% if form.last_name.errors %}
+                <div class="text-danger small mt-1">{{ form.last_name.errors }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="mb-3 mt-2">
+            <label class="form-label" for="{{ form.username.id_for_label }}">Usuario</label>
+            {{ form.username|add_class:"form-control" }}
+            {% if form.username.help_text %}
+              <div class="form-text text-secondary small">{{ form.username.help_text|safe }}</div>
+            {% endif %}
+            {% if form.username.errors %}
+              <div class="text-danger small mt-1">{{ form.username.errors }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.email.id_for_label }}">Correo electrónico</label>
+            {{ form.email|add_class:"form-control" }}
+            {% if form.email.errors %}
+              <div class="text-danger small mt-1">{{ form.email.errors }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.password1.id_for_label }}">Contraseña</label>
+            <div class="input-group">
+              {{ form.password1|add_class:"form-control" }}
+              <button class="btn btn-outline-light" type="button" id="togglePass1" aria-label="Mostrar u ocultar contraseña">👁️</button>
+            </div>
+            {% if form.password1.help_text %}
+              <div class="form-text text-secondary small">{{ form.password1.help_text|safe }}</div>
+            {% endif %}
+            {% if form.password1.errors %}
+              <div class="text-danger small mt-1">{{ form.password1.errors }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.password2.id_for_label }}">Confirmar contraseña</label>
+            <div class="input-group">
+              {{ form.password2|add_class:"form-control" }}
+              <button class="btn btn-outline-light" type="button" id="togglePass2" aria-label="Mostrar u ocultar contraseña">👁️</button>
+            </div>
+            {% if form.password2.errors %}
+              <div class="text-danger small mt-1">{{ form.password2.errors }}</div>
+            {% endif %}
+          </div>
+
+          <button class="btn btn-primary w-100" type="submit" id="btnSubmit">Crear cuenta</button>
+        </form>
+
+        <div class="mt-3">
+          <a class="text-secondary" href="{% url 'login' %}">¿Ya tenés cuenta? Ingresar</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Autocomplete para mejor UX
+  (function () {
+    const get = (name) => document.getElementsByName(name)[0];
+    const m = new Map([
+      ["first_name", "given-name"],
+      ["last_name", "family-name"],
+      ["username", "username"],
+      ["email", "email"],
+      ["password1", "new-password"],
+      ["password2", "new-password"]
+    ]);
+    m.forEach((val, key) => {
+      const el = get(key);
+      if (el) el.setAttribute("autocomplete", val);
+    });
+  })();
+
+  // Toggle ver/ocultar contraseña
+  (function () {
+    const t1 = document.getElementById('togglePass1');
+    const t2 = document.getElementById('togglePass2');
+    const p1 = document.getElementsByName('password1')[0];
+    const p2 = document.getElementsByName('password2')[0];
+    function toggle(el, btn){
+      if(!el || !btn) return;
+      const type = el.getAttribute('type') === 'password' ? 'text' : 'password';
+      el.setAttribute('type', type);
+      btn.textContent = (type === 'password') ? '👁️' : '🙈';
+    }
+    if(t1 && p1) t1.addEventListener('click', ()=>toggle(p1,t1));
+    if(t2 && p2) t2.addEventListener('click', ()=>toggle(p2,t2));
+  })();
+
+  // Evitar doble submit
+  (function () {
+    const form = document.getElementById('signupForm');
+    const btn  = document.getElementById('btnSubmit');
+    if(!form || !btn) return;
+    form.addEventListener('submit', () => {
+      btn.disabled = true;
+      setTimeout(()=>{ btn.disabled = false; }, 4000);
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{# templates/fav_button.html #}
+{% load favoritos %}
+
+{% if request.user.is_authenticated %}
+  {% is_favorito anuncio request.user as ya %}
+  <button
+    type="button"
+    class="btn btn-sm btn-outline-light js-fav-toggle {% if ya %}active{% endif %}"
+    data-anuncio-id="{{ anuncio.id }}"
+    data-url="{% url 'App1:toggle_favorito' anuncio.id %}"
+    data-text-on="Quitar de favoritos"
+    data-text-off="Guardar en favoritos"
+    aria-pressed="{% if ya %}true{% else %}false{% endif %}"
+  >
+    {% if ya %}❤️ Quitar de favoritos{% else %}🤍 Guardar en favoritos{% endif %}
+  </button>
+{% else %}
+  <a href="{% url 'login' %}?next={{ request.get_full_path }}" class="btn btn-sm btn-outline-light">
+    🤍 Guardar en favoritos
+  </a>
+{% endif %}

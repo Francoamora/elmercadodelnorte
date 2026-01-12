@@ -1,0 +1,9 @@
+{
+  "name": "Publicalo",
+  "short_name": "Publicalo",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1018",
+  "theme_color": "#6f42c1",
+  "icons": []
+}

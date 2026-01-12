@@ -1,0 +1,215 @@
+{% load static %}
+<div id="chat-container" class="chat-scope" data-static-version="{{ STATIC_VERSION|default:'20250829' }}">
+  <div class="card chat-card" id="chatCard"
+       data-conv="{{ conv.id|default:'' }}"
+       data-uid="{{ request.user.id|default:'' }}"
+       aria-label="Hilo de mensajes">
+
+    <!-- Botón saltar a los últimos -->
+    <button id="jumpToBottom"
+            class="btn btn-sm btn-primary rounded-pill shadow-sm"
+            type="button"
+            aria-label="Ir a los mensajes nuevos">
+      ↓ Nuevos
+    </button>
+
+    <!-- Timeline -->
+    <div id="msgScroll" role="log" aria-live="polite" aria-relevant="additions text">
+      {% if mensajes %}
+        {% for m in mensajes %}
+          {% ifchanged m.creado|date:"Y-m-d" %}
+            <div class="sys-sep" aria-label="{{ m.creado|date:'l j \\d\\e F'|capfirst }}">
+              <span></span>
+              <span class="pill">{{ m.creado|date:"l j \\d\\e F"|capfirst }}</span>
+              <span></span>
+            </div>
+          {% endifchanged %}
+
+          <div class="msg-row {% if m.is_mine %}sent{% else %}received{% endif %}"
+               data-author="{{ m.autor_id }}"
+               data-msg-id="{{ m.id|default:'' }}"
+               data-ts="{{ m.creado|date:'U' }}">
+            <div class="msg-bubble {% if m.is_cont %}msg-stack{% endif %}">
+
+              <!-- Acciones -->
+              <div class="msg-actions" aria-hidden="true">
+                {% if m.cuerpo %}
+                  <button class="btn btn-outline-light btn-sm"
+                          data-act="copy"
+                          data-text="{{ m.cuerpo|escape }}"
+                          title="Copiar">
+                    <i class="bi bi-clipboard"></i>
+                  </button>
+                {% endif %}
+                <button class="btn btn-outline-light btn-sm"
+                        data-act="reply"
+                        data-user="{{ m.autor.username }}"
+                        title="Responder">
+                  <i class="bi bi-reply"></i>
+                </button>
+              </div>
+
+              {# ===== Adjuntos ===== #}
+              {% if m.has_attachment %}
+                {% if m.is_image %}
+                  <div class="msg-attach">
+                    <img src="{{ m.attachment_url }}"
+                         alt="{{ m.attachment_name }}"
+                         class="img-fluid rounded"
+                         style="max-width: 280px; cursor: zoom-in;"
+                         loading="lazy"
+                         decoding="async"
+                         data-bs-toggle="modal"
+                         data-bs-target="#imgModal"
+                         data-img="{{ m.attachment_url }}">
+                  </div>
+                {% elif m.is_pdf %}
+                  <div class="msg-attach">
+                    <a href="{{ m.attachment_url }}" target="_blank" rel="noopener" class="attach-chip" aria-label="Abrir PDF {{ m.attachment_name }}">
+                      <i class="bi bi-file-earmark-pdf"></i>
+                      <span>{{ m.attachment_name }}</span>
+                    </a>
+                  </div>
+                {% else %}
+                  <div class="msg-attach">
+                    <a href="{{ m.attachment_url }}" target="_blank" rel="noopener" class="attach-chip" aria-label="Abrir archivo {{ m.attachment_name }}">
+                      <i class="bi bi-paperclip"></i>
+                      <span>{{ m.attachment_name }}</span>
+                    </a>
+                  </div>
+                {% endif %}
+              {% endif %}
+
+              {# ===== Texto ===== #}
+              {% if m.cuerpo %}
+                <div class="msg-text">{{ m.cuerpo|linebreaksbr }}</div>
+              {% endif %}
+            </div>
+
+            <div class="msg-meta">
+              {% if m.is_mine %}
+                <span class="msg-time" aria-label="Enviado a las {{ m.creado|time:'H:i' }}">{{ m.creado|time:"H:i" }}</span>
+                <div class="avatar" aria-hidden="true">{{ request.user.username|default:"T"|first|upper }}</div>
+                <span class="ticks" title="{% if m.leido_por_otro %}Leído{% else %}Enviado{% endif %}">
+                  {% if m.leido_por_otro %}
+                    <i class="bi bi-check2-all"></i>
+                  {% else %}
+                    <i class="bi bi-check"></i>
+                  {% endif %}
+                </span>
+              {% else %}
+                <div class="avatar" aria-hidden="true">{{ m.autor.username|default:"U"|first|upper }}</div>
+                <strong class="msg-author">@{{ m.autor.username }}</strong>
+                <span class="msg-time">{{ m.creado|time:"H:i" }}</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="p-3 text-secondary">No hay mensajes en esta conversación.</div>
+      {% endif %}
+
+      <!-- typing indicador -->
+      <div id="typingBox" class="typing" style="display:none;" aria-live="polite" aria-atomic="true">
+        <div class="msg-row received">
+          <div class="msg-bubble" style="background: rgba(156,163,175,.10); padding:8px 12px;">
+            <span id="typingUser">Usuario</span> está escribiendo
+            <span class="typing-dots"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Visor de imagen -->
+    <div class="modal fade" id="imgModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-dark">
+          <img id="imgModalImg" src="" alt="Imagen" style="width:100%;height:auto;border-radius:.5rem;">
+        </div>
+      </div>
+    </div>
+
+    <!-- Composer -->
+    <form id="msgForm" method="post" enctype="multipart/form-data" class="p-3" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="c" value="{{ conv.id|default:'' }}">
+      <div class="composer dropzone" id="composerBox" aria-dropeffect="copy">
+        <div class="dropup">
+          <button type="button" id="btnEmoji" class="btn btn-outline-light" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Elegir emoji">🙂</button>
+          <div class="dropdown-menu p-2" style="min-width:230px;">
+            <div class="d-flex flex-wrap gap-1">
+              {% if emoji_choices %}
+                {% for e in emoji_choices %}
+                  <button type="button" class="btn btn-sm btn-outline-secondary emoji-btn" aria-label="Insertar emoji {{ e }}">{{ e }}</button>
+                {% endfor %}
+              {% else %}
+                <button type="button" class="btn btn-sm btn-outline-secondary emoji-btn" aria-label="Insertar emoji 😀">😀</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary emoji-btn" aria-label="Insertar emoji 😄">😄</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary emoji-btn" aria-label="Insertar emoji 🤝">🤝</button>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        {# Importante: usamos LABEL nativo. Nada de fileInput.click() desde JS. #}
+        <label for="fileInput" id="btnAttach" class="btn btn-outline-light" title="Adjuntar archivo" aria-label="Adjuntar archivo" style="margin-bottom:0;">
+          <i class="bi bi-paperclip"></i>
+        </label>
+
+        <textarea id="msgInput" name="cuerpo" class="form-control"
+                  placeholder="Escribí un mensaje…" rows="1" style="resize:none;" aria-label="Escribir mensaje"></textarea>
+
+        <!-- ÚNICO input file del chat -->
+        <input type="file" id="fileInput" name="adjunto" class="d-none" accept="*/*" aria-label="Seleccionar archivo">
+
+        <!-- type="button" para evitar submit doble; el JS hace form.submit() -->
+        <button id="btnSend" type="button" class="btn btn-primary" aria-label="Enviar">
+          <i class="bi bi-send"></i>
+        </button>
+      </div>
+
+      <!-- Preview (se muestra solo si hay archivo) -->
+      <div id="attachPreview" class="attach-preview visually-hidden" aria-live="polite"></div>
+
+      <div class="small text-secondary mt-1">Enter para enviar · Shift+Enter para salto de línea</div>
+
+      <noscript>
+        <div class="mt-2">
+          <button class="btn btn-primary btn-sm" type="submit">Enviar (sin JavaScript)</button>
+        </div>
+      </noscript>
+    </form>
+  </div>
+</div>
+
+<script>
+  // Interacciones locales: solo emoji y modal imagen (el clip es <label> nativo)
+  (function(){
+    const scope = document.getElementById('chat-container');
+    if(!scope) return;
+
+    document.addEventListener('click', function(e){
+      if(!scope.contains(e.target)) return;
+
+      // Emojis
+      const b = e.target.closest('.emoji-btn');
+      if(b){
+        const t = scope.querySelector('#msgInput');
+        if(t){
+          const s = t.selectionStart ?? t.value.length;
+          t.value = t.value.slice(0,s) + b.textContent + ' ' + t.value.slice(s);
+          t.focus(); t.dispatchEvent(new Event('input'));
+        }
+        return;
+      }
+
+      // Abrir modal de imagen
+      const img = e.target.closest('[data-bs-target="#imgModal"]');
+      if(img){
+        const url = img.getAttribute('data-img');
+        const el  = document.getElementById('imgModalImg');
+        if(el) el.src = url || '';
+      }
+    }, true);
+  })();
+</script>

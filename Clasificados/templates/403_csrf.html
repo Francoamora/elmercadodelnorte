@@ -1,0 +1,40 @@
+{% load static %}
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <title>Error de seguridad (CSRF) — Publicalo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="icon" href="{% static 'favicon.ico' %}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+  <style>body{background:#0c0f14;color:#fff}.round-16{border-radius:16px}.shadow-soft{box-shadow:0 10px 30px rgba(0,0,0,.25)}.border-soft{border:1px solid rgba(255,255,255,.08)}.bg-black-2{background:#0f141b}.link-muted{color:#9aa4b2;text-decoration:none}.link-muted:hover{color:#fff;text-decoration:underline}</style>
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <nav class="navbar navbar-dark bg-black mb-4"><div class="container"><a class="navbar-brand" href="/">Publicalo</a></div></nav>
+  <main class="container flex-grow-1">
+    <div class="p-4 p-md-5 round-16 shadow-soft border-soft mb-4" style="background:linear-gradient(180deg,#0f141b,#0c0f14)">
+      <div class="row align-items-center g-4">
+        <div class="col-12 col-lg-7">
+          <h1 class="display-5 mb-2">Protección activada (CSRF)</h1>
+          <p class="text-secondary mb-3">
+            Por seguridad, la acción fue bloqueada. Esto suele pasar si tu sesión expiró o si el formulario no se envió correctamente.
+          </p>
+          {% if reason %}<div class="alert alert-warning text-dark py-2 px-3 mb-4"><strong>Detalle:</strong> {{ reason }}</div>{% endif %}
+          <ul class="text-secondary mb-4">
+            <li>Volvé atrás y recargá la página antes de reintentar.</li>
+            <li>Si estabas mucho tiempo inactivo, iniciá sesión nuevamente.</li>
+          </ul>
+          <div class="d-flex gap-2">
+            <a class="btn btn-primary" href="/">Ir al inicio</a>
+            <a class="btn btn-outline-light" href="javascript:history.back()">Volver atrás</a>
+          </div>
+        </div>
+        <div class="col-12 col-lg-5 text-center"><div class="display-1" aria-hidden="true">🛡️</div><div class="text-secondary mt-2">Error CSRF</div></div>
+      </div>
+    </div>
+  </main>
+  <footer class="mt-auto border-top py-4 bg-black-2"><div class="container d-flex flex-column flex-md-row gap-3 align-items-center justify-content-between"><div class="text-secondary small">© {% now "Y" %} Publicalo</div><ul class="nav small"><li class="nav-item"><a class="nav-link text-secondary" href="/">Inicio</a></li><li class="nav-item"><a class="nav-link text-secondary" href="#">Ayuda</a></li></ul></div></footer>
+</body>
+</html>

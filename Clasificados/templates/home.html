@@ -1,0 +1,262 @@
+{% extends "base.html" %}
+{% load static moneda cache thumbnails %}
+
+{% block title %}Publicalo — Clasificados{% endblock %}
+
+{% block extra_head %}
+  <style>
+    .card .card-actions{
+      display:flex; justify-content:flex-end; gap:.5rem; padding:0 .75rem .75rem;
+    }
+    .btn-compare-inline{ position: static !important; inset: auto !important; margin: 0 !important; }
+    .card [data-compare-add]{ position: static !important; top:auto !important; left:auto !important; right:auto !important; bottom:auto !important; }
+    .chip{
+      border:1px solid var(--border-color); padding:.25rem .5rem; border-radius:.5rem; font-size:.85rem; color:#94a3b8;
+    }
+    .ratio-1x1.object-cover, .ratio-16x9.object-cover{ object-fit:cover; }
+    .skeleton{ background:linear-gradient(90deg, var(--border-color) 25%, var(--card-bg) 50%, var(--border-color) 75%); background-size:200% 100%; animation:shimmer 1.5s infinite; }
+    @keyframes shimmer { 0%{background-position:-200% 0;} 100%{background-position:200% 0;} }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <section class="mb-4">
+      <div class="search-hero p-4 p-md-5">
+      <div class="d-flex flex-column flex-lg-row align-items-lg-end gap-3">
+        <div class="flex-grow-1">
+          <h1 class="h3 mb-1">Encontrá lo que buscás</h1>
+          <p class="text-muted mb-0">Usá los filtros para ajustar resultados por categoría y precio.</p>
+        </div>
+
+        <form method="get" action="/" class="w-100 w-lg-auto" aria-label="Filtros de búsqueda">
+          <div class="row g-2">
+            <div class="col-12 col-md-4">
+              <input type="search" class="form-control" name="q" placeholder="Buscar..." value="{{ request.GET.q }}" aria-label="Término de búsqueda">
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="visually-hidden" for="f_categoria">Categoría</label>
+              <select id="f_categoria" name="categoria" class="form-select" aria-label="Filtrar por categoría">
+                <option value="">Todas las categorías</option>
+                {% for c in categorias %}
+                  <option value="{{ c.id }}" {% if request.GET.categoria == c.id|stringformat:"s" %}selected{% endif %}>{{ c.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <input type="text" inputmode="decimal" class="form-control" name="precio_min" placeholder="Mín $" value="{{ request.GET.precio_min }}" aria-label="Precio mínimo">
+            </div>
+            <div class="col-6 col-md-2">
+              <input type="text" inputmode="decimal" class="form-control" name="precio_max" placeholder="Máx $" value="{{ request.GET.precio_max }}" aria-label="Precio máximo">
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="visually-hidden" for="f_orden">Ordenar por</label>
+              <select id="f_orden" name="orden" class="form-select" aria-label="Ordenar resultados">
+                <option value="recientes" {% if request.GET.orden == "recientes" or not request.GET.orden %}selected{% endif %}>Más recientes</option>
+                <option value="precio_menor" {% if request.GET.orden == "precio_menor" %}selected{% endif %}>Precio: menor a mayor</option>
+                <option value="precio_mayor" {% if request.GET.orden == "precio_mayor" %}selected{% endif %}>Precio: mayor a menor</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-auto">
+              <button class="btn btn-primary w-100" type="submit" aria-label="Aplicar filtros">Filtrar</button>
+            </div>
+          </div>
+
+          <div class="mt-2 d-flex flex-wrap gap-2" aria-live="polite">
+            {% if request.GET.q %}<span class="chip">"{{ request.GET.q }}"</span>{% endif %}
+            {% if request.GET.categoria %}
+              {% for c in categorias %}
+                {% if c.id|stringformat:"s" == request.GET.categoria %}<span class="chip">{{ c.nombre }}</span>{% endif %}
+              {% endfor %}
+            {% endif %}
+            {% if request.GET.precio_min %}<span class="chip">Mín $ {{ request.GET.precio_min }}</span>{% endif %}
+            {% if request.GET.precio_max %}<span class="chip">Máx $ {{ request.GET.precio_max }}</span>{% endif %}
+          </div>
+        </form>
+      </div>
+
+      <div class="mt-3 d-flex flex-wrap gap-2">
+        {% if user.is_authenticated %}
+          <form method="post" action="{% url 'App1:alerta_crear' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="q" value="{{ request.GET.q }}">
+            <input type="hidden" name="categoria" value="{{ request.GET.categoria }}">
+            <input type="hidden" name="precio_min" value="{{ request.GET.precio_min }}">
+            <input type="hidden" name="precio_max" value="{{ request.GET.precio_max }}">
+            <input type="hidden" name="frecuencia" value="daily">
+            <button class="btn btn-outline-light btn-sm" type="submit">Guardar alerta</button>
+          </form>
+          <a class="btn btn-outline-light btn-sm" href="{% url 'App1:alertas_list' %}">Mis alertas</a>
+        {% else %}
+          <a class="btn btn-outline-light btn-sm" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">Ingresá para guardar alertas</a>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  {# La franja de destacados la renderiza base.html si featured_products existe #}
+
+  <!-- ====== Categorías ====== -->
+  <section class="mb-4" aria-labelledby="titulo-categorias">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+      <h2 id="titulo-categorias" class="h5 m-0">Categorías</h2>
+      <a class="text-secondary small" href="{% url 'App1:categorias' %}">Ver todas</a>
+    </div>
+    <div class="row g-3">
+      {% for cat in categorias %}
+        <div class="col-6 col-md-3 col-lg-2">
+          <a href="{% url 'App1:anuncios_por_categoria' cat.id %}" class="text-decoration-none text-white" aria-label="Ver categoría {{ cat.nombre }}">
+            <div class="card card-hover h-100 position-relative overflow-hidden">
+              {% if cat.imagen %}
+                <img
+                  src="{{ cat.imagen|thumb:'sm' }}"
+                  class="card-img-top ratio-1x1 object-cover"
+                  alt="{{ cat.nombre }}"
+                  loading="lazy" decoding="async"
+                  width="600" height="600"
+                  srcset="{% srcset cat.imagen 'xxs,xs,sm,md' %}"
+                  sizes="{% sizes_attr '(max-width: 576px) 50vw, (max-width: 992px) 25vw, 16vw' %}">
+              {% else %}
+                <div class="ratio-1x1 skeleton" role="img" aria-label="Categoría sin imagen"></div>
+              {% endif %}
+              <div class="card-body py-2">
+                <div class="d-flex align-items-center justify-content-between">
+                  <strong class="small">{{ cat.nombre }}</strong>
+                </div>
+              </div>
+            </div>
+          </a>
+        </div>
+      {% empty %}
+        <div class="col-12"><p class="text-muted">No hay categorías aún.</p></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ====== Últimos anuncios ====== -->
+  <section aria-labelledby="titulo-ultimos">
+    <div class="d-flex align-items-center justify-content-between mb-2">
+      <h2 id="titulo-ultimos" class="h5 m-0">Últimos anuncios</h2>
+      <div class="d-flex align-items-center gap-2">
+        <a class="btn btn-sm btn-outline-light position-relative" href="{% url 'mensajeria:inbox' %}" aria-label="Ir a tus mensajes">
+          Mensajes
+          {% if mensajes_unread|default:0 %}
+            <span class="badge rounded-pill bg-primary ms-1">{{ mensajes_unread }}</span>
+          {% endif %}
+        </a>
+        <a class="btn btn-sm btn-primary" href="{% url 'App1:publicar' %}">Publicar</a>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      {% for a in anuncios %}
+        <div class="col-12 col-sm-6 col-lg-3">
+          <div class="card card-hover h-100 position-relative">
+
+            {% if user.is_authenticated %}
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-light fav-toggle position-absolute top-0 end-0 m-2 px-2 py-1"
+                data-id="{{ a.id }}"
+                data-url="{% url 'App1:toggle_favorito' a.id %}"
+                aria-label="{% if a.is_fav %}Quitar de favoritos{% else %}Agregar a favoritos{% endif %}"
+                title="{% if a.is_fav %}Quitar de favoritos{% else %}Agregar a favoritos{% endif %}"
+                style="backdrop-filter: blur(4px); border-radius: 999px;">
+                <span class="fav-emoji">{% if a.is_fav %}❤️{% else %}🤍{% endif %}</span>
+              </button>
+            {% endif %}
+
+            {% cache 45 card_home a.id a.actualizado %}
+              <a class="text-white text-decoration-none" href="{% url 'App1:detalle' a.slug %}">
+                {% if a.portada %}
+                  <img
+                    src="{{ a.portada|thumb:'md' }}"
+                    alt="{{ a.titulo }}"
+                    class="card-img-top ratio-16x9 object-cover"
+                    loading="lazy" decoding="async"
+                    width="640" height="360"
+                    srcset="{% srcset a.portada 'sm,md,lg,xl' %}"
+                    sizes="{% sizes_attr %}">
+                {% else %}
+                  <div class="ratio-16x9 skeleton" role="img" aria-label="Imagen no disponible"></div>
+                {% endif %}
+                <div class="card-body">
+                  <div class="d-flex align-items-start justify-content-between">
+                    <strong class="d-block">{{ a.titulo|truncatechars:40 }}</strong>
+                    {% if a.categoria %}
+                      <span class="badge-soft ms-2">{{ a.categoria.nombre }}</span>
+                    {% endif %}
+                  </div>
+                  <div class="mt-1 price">{{ a.precio|moneda:a.moneda }}</div>
+                  {% if a.vendedor %}
+                    <div class="small text-muted mt-1">
+                      por <span class="text-secondary">{{ a.vendedor.username }}</span>
+                    </div>
+                  {% endif %}
+                </div>
+              </a>
+            {% endcache %}
+
+            <!-- Acciones al pie -->
+            <div class="card-actions">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-light btn-compare-inline"
+                data-compare-add
+                data-id="{{ a.id }}"
+                data-title="{{ a.titulo|escape }}"
+                data-url="{% url 'App1:detalle' a.slug %}"
+                data-img="{% if a.portada %}{{ a.portada|thumb:'sm' }}{% endif %}"
+                aria-label="Agregar {{ a.titulo|striptags|truncatechars:50 }} al comparador">
+                Comparar
+              </button>
+            </div>
+
+          </div>
+        </div>
+      {% empty %}
+        <div class="col-12">
+          <div class="empty-state">
+            <div class="empty-emoji" aria-hidden="true">🕵️‍♂️</div>
+            <p class="text-secondary mb-0">No hay anuncios que coincidan con tu búsqueda.</p>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if anuncios.paginator.num_pages > 1 %}
+      <nav class="mt-3" aria-label="Paginación">
+        <ul class="pagination pagination-sm mb-0">
+          {% if anuncios.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ anuncios.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.categoria %}&categoria={{ request.GET.categoria }}{% endif %}{% if request.GET.precio_min %}&precio_min={{ request.GET.precio_min }}{% endif %}{% if request.GET.precio_max %}&precio_max={{ request.GET.precio_max }}{% endif %}{% if request.GET.orden %}&orden={{ request.GET.orden }}{% endif %}">Anterior</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">Anterior</span></li>
+          {% endif %}
+
+          {% for i in anuncios.paginator.page_range %}
+            {% if i == anuncios.number %}
+              <li class="page-item active" aria-current="page"><span class="page-link">{{ i }}</span></li>
+            {% else %}
+              <li class="page-item">
+                <a class="page-link" href="?page={{ i }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.categoria %}&categoria={{ request.GET.categoria }}{% endif %}{% if request.GET.precio_min %}&precio_min={{ request.GET.precio_min }}{% endif %}{% if request.GET.precio_max %}&precio_max={{ request.GET.precio_max }}{% endif %}{% if request.GET.orden %}&orden={{ request.GET.orden }}{% endif %}">{{ i }}</a>
+              </li>
+            {% endif %}
+          {% endfor %}
+
+          {% if anuncios.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?page={{ anuncios.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.categoria %}&categoria={{ request.GET.categoria }}{% endif %}{% if request.GET.precio_min %}&precio_min={{ request.GET.precio_min }}{% endif %}{% if request.GET.precio_max %}&precio_max={{ request.GET.precio_max }}{% endif %}{% if request.GET.orden %}&orden={{ request.GET.orden }}{% endif %}">Siguiente</a>
+            </li>
+          {% else %}
+            <li class="page-item disabled"><span class="page-link">Siguiente</span></li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+  </section>
+{% endblock %}
+
+{% block extra_js %}
+{# Importante: el toggle de favoritos ya está en base.html (una sola vez, sin duplicar) #}
+{% endblock %}

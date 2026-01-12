@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if edit_mode %}Editar anuncio{% else %}Publicar anuncio{% endif %}{% endblock %}
+
+{% block content %}
+  <a class="btn btn-sm btn-outline-light mb-3" href="/">← Volver</a>
+
+  <div class="card text-dark">
+    <div class="card-body">
+      <h1 class="h5 mb-3">{% if edit_mode %}Editar anuncio{% else %}Publicar anuncio{% endif %}</h1>
+
+      {% if messages %}
+        <div class="mb-2">
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags|default:'info' }} text-dark mb-2">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger text-dark">
+          {{ form.non_field_errors }}
+        </div>
+      {% endif %}
+
+      <form method="post" enctype="multipart/form-data" class="row g-3" novalidate>
+        {% csrf_token %}
+
+        <div class="col-12">
+          <label class="form-label">Título</label>
+          {{ form.titulo }}
+          {% for err in form.titulo.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Descripción</label>
+          {{ form.descripcion }}
+          {% for err in form.descripcion.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Categoría</label>
+          {{ form.categoria }}
+          {% for err in form.categoria.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Subcategoría</label>
+          {{ form.subcategoria }}
+          <div class="form-text">Se carga automáticamente según la categoría.</div>
+          {% for err in form.subcategoria.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Condición</label>
+          {{ form.condicion }}
+          {% for err in form.condicion.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Moneda</label>
+          {{ form.moneda }}
+          {% for err in form.moneda.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Precio</label>
+          {{ form.precio }}
+          <div class="form-text">Ej.: <code>50.000.000</code> o <code>50,50</code></div>
+          {% for err in form.precio.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Portada</label>
+          {{ form.portada }}
+          <div class="form-text">Hasta 8 MB. Formatos: JPG, PNG, WEBP, GIF.</div>
+          {% for err in form.portada.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">País</label>
+          {{ form.pais }}
+          {% for err in form.pais.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Provincia</label>
+          {{ form.provincia }}
+          {% for err in form.provincia.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Ciudad</label>
+          {{ form.ciudad }}
+          {% for err in form.ciudad.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">{{ form.galeria.label }}</label>
+          <!-- Input nativo con múltiples archivos: coincide con request.FILES.getlist("galeria") -->
+          <input type="file" name="galeria" id="id_galeria" class="form-control" accept="image/*" multiple>
+          <div class="form-text">
+            Podés seleccionar varias imágenes (máx. 10). Cada una hasta 8 MB.
+          </div>
+          {% for err in form.galeria.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+        </div>
+
+        {% if request.user.is_staff %}
+        <div class="col-12">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="id_es_destacado" name="es_destacado"
+                   {% if edit_mode and anuncio and anuncio.es_destacado %}checked{% endif %}>
+            <label class="form-check-label" for="id_es_destacado">Marcar como destacado</label>
+            <div class="form-text">Si está marcado, se mostrará en la franja de "Productos Destacados".</div>
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="col-12 d-flex gap-2">
+          <button class="btn btn-primary" type="submit">
+            {% if edit_mode %}Guardar cambios{% else %}Publicar{% endif %}
+          </button>
+          <a class="btn btn-outline-secondary" href="/">
+            Cancelar
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Cargar subcategorías por AJAX cuando cambia la categoría
+  (function(){
+    const selCat = document.getElementById('id_categoria');
+    const selSub = document.getElementById('id_subcategoria');
+    if (!selCat || !selSub) return;
+
+    async function loadSubs(catId, selectedId){
+      selSub.innerHTML = '';
+      const optEmpty = document.createElement('option');
+      optEmpty.value = '';
+      optEmpty.textContent = '— Elegí una subcategoría —';
+      selSub.appendChild(optEmpty);
+
+      if(!catId) return;
+
+      try {
+        const url = `/ajax/subcategorias/?cat_id=${encodeURIComponent(catId)}`;
+        const res = await fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+        const data = await res.json();
+        (data.results || []).forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.nombre;
+          if (String(selectedId || '') === String(item.id)) opt.selected = true;
+          selSub.appendChild(opt);
+        });
+      } catch(e){
+        console.error('Error cargando subcategorías', e);
+      }
+    }
+
+    // Si el form ya trae categoría, recargar subcategorías al iniciar
+    loadSubs(selCat.value, selSub.value);
+
+    selCat.addEventListener('change', () => loadSubs(selCat.value, null));
+  })();
+</script>
+{% endblock %}

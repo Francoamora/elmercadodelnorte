@@ -1,0 +1,54 @@
+/* Gallery Pro – aislado y usando variables de tema */
+.gp-gallery{display:grid;gap:10px}
+
+.gp-main{
+  position:relative;overflow:hidden;border-radius:12px;
+  background:var(--card-bg,#0b1220);
+  border:1px solid var(--border-color,rgba(255,255,255,.08));
+}
+.gp-main-img{width:100%;height:420px;object-fit:cover;transition:transform .25s ease;cursor:zoom-in}
+.gp-main:hover .gp-main-img{transform:scale(1.03)}
+
+.gp-zoom-btn{
+  position:absolute;right:10px;bottom:10px;border:0;
+  background:rgba(0,0,0,.55);color:#fff;border-radius:10px;padding:.5rem .6rem
+}
+
+.gp-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.gp-thumb{
+  border:0;background:transparent;padding:0;border-radius:8px;overflow:hidden;
+  outline:1px solid var(--border-color,rgba(255,255,255,.12));
+  transition:transform .15s ease, outline-color .15s
+}
+.gp-thumb.is-active{outline-color: var(--brand,#6366f1)}
+.gp-thumb img{width:100%;height:64px;object-fit:cover;display:block}
+.gp-thumb:hover{transform:translateY(-2px)}
+.gp-empty{
+  display:flex;align-items:center;justify-content:center;height:420px;
+  color:var(--muted,#94a3b8)
+}
+
+/* Modal */
+.gp-modal[hidden]{display:none}
+.gp-modal{position:fixed;inset:0;z-index:1080;display:grid;place-items:center}
+.gp-modal-backdrop{position:absolute;inset:0;backdrop-filter:blur(8px);background:rgba(0,0,0,.6)}
+.gp-modal-content{position:relative;max-width:min(96vw,1200px);width:100%;display:grid;place-items:center}
+.gp-modal-img{max-height:82vh;max-width:96vw;width:auto;height:auto;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.45);background:var(--card-bg,#0b1220)}
+.gp-close{
+  position:absolute;top:-12px;right:-12px;border:0;
+  background:var(--card-bg,#0b1220);color:var(--text,#fff);border-radius:999px;
+  padding:.5rem .6rem;outline:1px solid var(--border-color,rgba(255,255,255,.2))
+}
+.gp-nav{
+  position:absolute;top:50%;transform:translateY(-50%);border:0;
+  background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:.75rem .9rem
+}
+.gp-prev{left:-16px}
+.gp-next{right:-16px}
+
+@media (max-width:768px){
+  .gp-main-img{height:300px}
+  .gp-modal-img{max-height:70vh}
+  .gp-prev{left:6px}
+  .gp-next{right:6px}
+}

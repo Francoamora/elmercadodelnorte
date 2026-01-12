@@ -1,0 +1,41 @@
+{# templates/mensajeria/thread.html #}
+{% extends "base.html" %}
+{% load static %}
+{% with ver=STATIC_VERSION|default:'20250829' %}
+
+{% block title %}Conversación{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/chat.css' %}?v={{ ver }}">
+{% endblock %}
+
+{% block content %}
+  <a class="btn btn-sm btn-outline-light mb-3" href="{% url 'mensajeria:inbox' %}">
+    ← Volver
+  </a>
+
+  <div class="card mb-3" style="background:rgba(15,16,24,.55); border:1px solid var(--border-color, rgba(255,255,255,.08));">
+    <div class="card-body d-flex align-items-center justify-content-between py-2">
+      <div>
+        <div class="text-secondary small">Conversación</div>
+        <div class="h5 m-0">
+          {% if conv.anuncio %}{{ conv.anuncio.titulo }}{% else %}(sin anuncio){% endif %}
+        </div>
+        <div class="text-secondary small">Con: @{{ other.username }}</div>
+      </div>
+      {% if conv.anuncio %}
+        <a href="{{ conv.anuncio.get_absolute_url }}" class="btn btn-sm btn-outline-light">
+          <i class="bi bi-eye"></i> Ver anuncio
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% include "mensajeria/_thread_body.html" %}
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/chat-thread.js' %}?v={{ ver }}" defer></script>
+{% endblock %}
+
+{% endwith %}

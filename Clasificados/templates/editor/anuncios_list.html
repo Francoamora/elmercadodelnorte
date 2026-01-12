@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Editor — Anuncios{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/editor.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script>document.body.setAttribute('data-editor-panel','');</script>
+{% endblock %}
+
+{% block content %}
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h1 class="h5 m-0">Anuncios</h1>
+    <div>
+      <a class="btn btn-sm btn-outline-light" href="{% url 'editor:dashboard' %}">← Volver</a>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <form method="get" class="card mb-3">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-12 col-md-3">
+          <input type="search" class="form-control" name="q" placeholder="Buscar por título/desc/slug…" value="{{ q }}">
+        </div>
+        <div class="col-12 col-md-3">
+          <select class="form-select" name="categoria">
+            <option value="">Todas las categorías</option>
+            {% for c in categorias %}
+              <option value="{{ c.id }}" {% if cat == c.id|stringformat:"s" %}selected{% endif %}>{{ c.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <select class="form-select" name="activo">
+            <option value="">Activo?</option>
+            <option value="1" {% if activo == "1" %}selected{% endif %}>Sí</option>
+            <option value="0" {% if activo == "0" %}selected{% endif %}>No</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <select class="form-select" name="destacado">
+            <option value="">Destacado?</option>
+            <option value="1" {% if destacado == "1" %}selected{% endif %}>Sí</option>
+            <option value="0" {% if destacado == "0" %}selected{% endif %}>No</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-2">
+          <input type="text" class="form-control" name="vendedor" placeholder="Vendedor" value="{{ vendedor }}">
+        </div>
+      </div>
+      <div class="mt-2">
+        <button class="btn btn-primary btn-sm">Filtrar</button>
+        <a class="btn btn-outline-light btn-sm" href="{% url 'editor:anuncios_list' %}">Limpiar</a>
+      </div>
+    </div>
+  </form>
+
+  <!-- Tabla -->
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-dark table-striped align-middle mb-0">
+        <thead>
+          <tr>
+            <th style="width:72px;">Img</th>
+            <th>Título</th>
+            <th>Categoría</th>
+            <th>Precio</th>
+            <th>Vendedor</th>
+            <th>Estado</th>
+            <th style="width:220px;">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in page_obj %}
+            <tr>
+              <td>
+                {% if a.portada %}
+                  <img src="{{ a.portada.url }}" alt="" style="width:64px;height:48px;object-fit:cover;border-radius:8px;">
+                {% else %}
+                  <div class="bg-secondary bg-opacity-25" style="width:64px;height:48px;border-radius:8px;"></div>
+                {% endif %}
+              </td>
+              <td>
+                <div class="fw-semibold">
+                  <a class="text-white text-decoration-none" href="{% url 'App1:detalle' a.slug %}" target="_blank" rel="noopener">{{ a.titulo }}</a>
+                </div>
+                <div class="small text-secondary">
+                  {% if a.slug %}<code>{{ a.slug }}</code> • {% endif %}Creado: {{ a.creado|date:"d/m/Y H:i" }}
+                  {% if a.actualizado %} • Act: {{ a.actualizado|date:"d/m/Y H:i" }}{% endif %}
+                </div>
+              </td>
+              <td>
+                {% if a.categoria %}{{ a.categoria.nombre }}{% else %}-{% endif %}
+                {% if a.subcategoria %}<div class="small text-secondary">{{ a.subcategoria.nombre }}</div>{% endif %}
+              </td>
+              <td>
+                {% if a.moneda == 'USD' %}USD{% else %}${% endif %} {{ a.precio|floatformat:0|intcomma }}
+              </td>
+              <td>
+                {% if a.vendedor %}@{{ a.vendedor.username }}{% else %}-{% endif %}
+              </td>
+              <td>
+                <span class="badge {% if a.activo %}bg-success{% else %}bg-secondary{% endif %}">Activo</span>
+                {% if a.es_destacado %}
+                  <span class="badge bg-info">⭐</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="d-flex flex-wrap gap-1">
+                  <!-- Editar (usa tu vista ya existente, staff puede editar) -->
+                  <a class="btn btn-outline-light btn-sm" href="{% url 'App1:editar_anuncio' a.slug %}" target="_blank" rel="noopener">Editar</a>
+
+                  <!-- Toggle activo -->
+                  <form method="post" action="{% url 'editor:anuncio_toggle_activo' a.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    {% if a.activo %}
+                      <button class="btn btn-warning btn-sm" type="submit" title="Desactivar">Desactivar</button>
+                    {% else %}
+                      <button class="btn btn-success btn-sm" type="submit" title="Activar">Activar</button>
+                    {% endif %}
+                  </form>
+
+                  <!-- Toggle destacado -->
+                  <form method="post" action="{% url 'editor:anuncio_toggle_destacado' a.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    {% if a.es_destacado %}
+                      <button class="btn btn-outline-info btn-sm" type="submit" title="Quitar destacado">Quitar ⭐</button>
+                    {% else %}
+                      <button class="btn btn-info btn-sm" type="submit" title="Marcar destacado">Destacar ⭐</button>
+                    {% endif %}
+                  </form>
+
+                  <!-- Ver público -->
+                  <a class="btn btn-outline-secondary btn-sm" href="{% url 'App1:detalle' a.slug %}" target="_blank" rel="noopener">Ver</a>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="text-center text-secondary py-4">No hay resultados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+      <div class="card-body">
+        <nav aria-label="Paginación">
+          <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}
+              <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&categoria={{ cat }}&activo={{ activo }}&destacado={{ destacado }}&vendedor={{ vendedor }}">«</a></li>
+            {% else %}
+              <li class="page-item disabled"><span class="page-link">«</span></li>
+            {% endif %}
+
+            {% for i in page_obj.paginator.page_range %}
+              {% if i == page_obj.number %}
+                <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+              {% elif i >= page_obj.number|add:-2 and i <= page_obj.number|add:2 %}
+                <li class="page-item"><a class="page-link" href="?page={{ i }}&q={{ q }}&categoria={{ cat }}&activo={{ activo }}&destacado={{ destacado }}&vendedor={{ vendedor }}">{{ i }}</a></li>
+              {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+              <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q }}&categoria={{ cat }}&activo={{ activo }}&destacado={{ destacado }}&vendedor={{ vendedor }}">»</a></li>
+            {% else %}
+              <li class="page-item disabled"><span class="page-link">»</span></li>
+            {% endif %}
+          </ul>
+        </nav>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Editor — Suscripciones{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/editor.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script>document.body.setAttribute('data-editor-panel','');</script>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-3">
+  <h1 class="h5 m-0">Suscripciones</h1>
+  <div class="d-flex gap-2">
+    <form method="get" class="d-flex align-items-center">
+      <input type="search" name="q" class="form-control form-control-sm" placeholder="Usuario / notas…" value="{{ q }}">
+      <select name="plan" class="form-select form-select-sm ms-2">
+        <option value="">Todos los planes</option>
+        <option value="BASIC" {% if plan == "BASIC" %}selected{% endif %}>Básico</option>
+        <option value="PREMIUM" {% if plan == "PREMIUM" %}selected{% endif %}>Premium</option>
+      </select>
+      <select name="estado" class="form-select form-select-sm ms-2">
+        <option value="">Todas</option>
+        <option value="activa" {% if estado == "activa" %}selected{% endif %}>Activas</option>
+        <option value="inactiva" {% if estado == "inactiva" %}selected{% endif %}>Inactivas</option>
+      </select>
+      <button class="btn btn-outline-light btn-sm ms-2">Filtrar</button>
+    </form>
+    <a class="btn btn-primary btn-sm" href="{% url 'editor:subs_create' %}">+ Nueva</a>
+  </div>
+</div>
+
+<div class="card text-dark">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Usuario</th>
+          <th>Plan</th>
+          <th>Vigencia</th>
+          <th>Estado</th>
+          <th>Activada por</th>
+          <th style="width:220px;">Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for s in page_obj %}
+        <tr>
+          <td class="fw-semibold">@{{ s.user.username }}</td>
+          <td>
+            {% if s.plan == "PREMIUM" %}
+              <span class="badge bg-warning text-dark">Premium</span>
+            {% else %}
+              <span class="badge bg-secondary">Básico</span>
+            {% endif %}
+          </td>
+          <td class="text-secondary">
+            {{ s.starts_at|date:"d/m/Y H:i" }} → {% if s.ends_at %}{{ s.ends_at|date:"d/m/Y H:i" }}{% else %}indefinida{% endif %}
+          </td>
+          <td>
+            {% if s.is_current %}
+              <span class="badge bg-success">Vigente</span>
+            {% elif s.is_active %}
+              <span class="badge bg-info text-dark">Activa (fuera de ventana)</span>
+            {% else %}
+              <span class="badge bg-secondary">Inactiva</span>
+            {% endif %}
+          </td>
+          <td class="text-secondary">
+            {% if s.activated_by %}@{{ s.activated_by.username }}{% else %}-{% endif %}
+          </td>
+          <td>
+            <div class="d-flex flex-wrap gap-1">
+              <a class="btn btn-outline-dark btn-sm" href="{% url 'editor:subs_edit' s.id %}">Editar</a>
+              <form method="post" action="{% url 'editor:subs_toggle_active' s.id %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                {% if s.is_active %}
+                  <button class="btn btn-warning btn-sm" type="submit" title="Desactivar">Desactivar</button>
+                {% else %}
+                  <button class="btn btn-success btn-sm" type="submit" title="Activar">Activar</button>
+                {% endif %}
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center text-secondary py-4">Sin resultados.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-3">
+  <ul class="pagination pagination-sm mb-0">
+    {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&plan={{ plan }}&estado={{ estado }}">«</a></li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">«</span></li>
+    {% endif %}
+    {% for i in page_obj.paginator.page_range %}
+      {% if i == page_obj.number %}
+        <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+      {% elif i >= page_obj.number|add:-2 and i <= page_obj.number|add:2 %}
+        <li class="page-item"><a class="page-link" href="?page={{ i }}&q={{ q }}&plan={{ plan }}&estado={{ estado }}">{{ i }}</a></li>
+      {% endif %}
+    {% endfor %}
+    {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q }}&plan={{ plan }}&estado={{ estado }}">»</a></li>
+    {% else %}
+      <li class="page-item disabled"><span class="page-link">»</span></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+{% endblock %}

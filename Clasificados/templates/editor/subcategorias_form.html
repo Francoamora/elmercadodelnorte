@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Editor — {% if is_edit %}Editar{% else %}Nueva{% endif %} subcategoría{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/editor.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script>document.body.setAttribute('data-editor-panel','');</script>
+{% endblock %}
+
+{% block content %}
+<a class="btn btn-sm btn-outline-light mb-3" href="{% url 'editor:subcategorias_list' %}">← Volver</a>
+
+<div class="card text-dark">
+  <div class="card-body">
+    <h1 class="h6 mb-3">{% if is_edit %}Editar{% else %}Nueva{% endif %} subcategoría</h1>
+
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      <div class="col-md-6">
+        <label class="form-label">Categoría</label>
+        {{ form.categoria }}
+        {% if form.categoria.errors %}<div class="text-danger small">{{ form.categoria.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Nombre</label>
+        {{ form.nombre }}
+        {% if form.nombre.errors %}<div class="text-danger small">{{ form.nombre.errors|striptags }}</div>{% endif %}
+      </div>
+
+      <div class="col-12">
+        <button class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Herramientas — Transferencia & Patentamiento{% endblock %}
+
+{% block content %}
+<div class="container-xxl">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <h1 class="h5 m-0">Herramientas</h1>
+    <a class="btn btn-outline-light btn-sm" href="{% url 'App1:home' %}">← Volver al inicio</a>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-12 col-lg-8">
+      <div class="card shadow-soft">
+        <div class="card-body">
+
+          <!-- Tabs -->
+          <ul class="nav nav-pills mb-3" id="calcTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active" id="usado-tab" data-bs-toggle="pill" data-bs-target="#tab-usado" type="button" role="tab" aria-controls="tab-usado" aria-selected="true">
+                Transferencia (Usado)
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link" id="cero-tab" data-bs-toggle="pill" data-bs-target="#tab-cero" type="button" role="tab" aria-controls="tab-cero" aria-selected="false">
+                Patentamiento (0 km)
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content" id="calcTabsContent">
+            <!-- ========== TRANSFERENCIA (USADO) ========== -->
+            <div class="tab-pane fade show active" id="tab-usado" role="tabpanel" aria-labelledby="usado-tab" tabindex="0">
+              <form id="form-usado" class="row g-3" autocomplete="off">
+                <div class="col-12 col-md-6">
+                  <label class="form-label">Provincia</label>
+                  <select id="u-provincia" class="form-select" required></select>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label">Precio del vehículo (ARS)</label>
+                  <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input id="u-precio" type="text" inputmode="numeric" class="form-control" placeholder="Ej: 35.299.000" required>
+                  </div>
+                </div>
+              </form>
+
+              <hr class="my-3">
+
+              <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                  <div class="card border-soft">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                          <div class="small text-secondary">Arancel (1%)</div>
+                          <div id="u-arancel" class="h5 mb-0">—</div>
+                        </div>
+                        <span class="badge-soft">Base DNRPA</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-12 col-lg-6">
+                  <div class="card border-soft">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                          <div class="small text-secondary">Tasa Provincial</div>
+                          <div id="u-impuesto" class="h5 mb-0">—</div>
+                        </div>
+                        <span id="u-aliq" class="badge-soft">—</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-12">
+                  <div class="card border-soft">
+                    <div class="card-body">
+                      <div class="small text-secondary mb-1">Gastos fijos</div>
+                      <div id="u-gastos" class="fw-semibold">—</div>
+                      <div class="text-secondary small">Incluye formularios y administrativos.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="col-12">
+                  <div class="card border-soft bg-black-2">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                      <div>
+                        <div class="small text-secondary">Total estimado</div>
+                        <div id="u-total" class="h4 mb-0">—</div>
+                      </div>
+                      <div class="d-flex gap-2">
+                        <button id="u-copy" class="btn btn-outline-light btn-sm" type="button">Copiar enlace</button>
+                        <button id="u-reset" class="btn btn-outline-light btn-sm" type="button">Restablecer</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 text-secondary small">
+                <ul class="m-0 ps-3">
+                  <li>La transferencia tiene un arancel del 1% sobre el valor del vehículo.</li>
+                  <li>Las tasas provinciales varían según la jurisdicción.</li>
+                  <li>Incluye gastos administrativos fijos.</li>
+                </ul>
+              </div>
+            </div>
+
+            <!-- ========== PATENTAMIENTO (0 KM) ========== -->
+            <div class="tab-pane fade" id="tab-cero" role="tabpanel" aria-labelledby="cero-tab" tabindex="0">
+              <form id="form-cero" class="row g-3" autocomplete="off">
+                <div class="col-12 col-md-4">
+                  <label class="form-label d-block">Origen</label>
+                  <div class="btn-group" role="group" aria-label="Origen">
+                    <input type="radio" class="btn-check" name="c-origen" id="c-nac" value="nacional" checked>
+                    <label class="btn btn-outline-light btn-sm" for="c-nac">Nacional / Mercosur</label>
+
+                    <input type="radio" class="btn-check" name="c-origen" id="c-imp" value="importado">
+                    <label class="btn btn-outline-light btn-sm" for="c-imp">Importado</label>
+                  </div>
+                </div>
+                <div class="col-12 col-md-4">
+                  <label class="form-label">Provincia</label>
+                  <select id="c-provincia" class="form-select" required></select>
+                </div>
+                <div class="col-12 col-md-4">
+                  <label class="form-label">Precio del vehículo (ARS)</label>
+                  <div class="input-group">
+                    <span class="input-group-text">$</span>
+                    <input id="c-precio" type="text" inputmode="numeric" class="form-control" placeholder="Ej: 35.299.000" required>
+                  </div>
+                </div>
+              </form>
+
+              <hr class="my-3">
+
+              <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                  <div class="card border-soft">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                          <div class="small text-secondary">Arancel (1.5% / 2%)</div>
+                          <div id="c-arancel" class="h5 mb-0">—</div>
+                        </div>
+                        <span id="c-arancel-tag" class="badge-soft">—</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-12 col-lg-6">
+                  <div class="card border-soft">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                          <div class="small text-secondary">Impuesto provincial (Sellos)</div>
+                          <div id="c-impuesto" class="h5 mb-0">—</div>
+                        </div>
+                        <span id="c-aliq" class="badge-soft">—</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Gastos fijos: desglose -->
+                <div class="col-12">
+                  <div class="card border-soft">
+                    <div class="card-body">
+                      <div class="d-flex align-items-center justify-content-between mb-2">
+                        <div>
+                          <div class="small text-secondary">Gastos fijos (desglose)</div>
+                          <div id="c-gastos-total" class="fw-semibold">—</div>
+                        </div>
+                        <button class="btn btn-outline-light btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#c-gastos-det" aria-expanded="false" aria-controls="c-gastos-det">
+                          Ver detalle
+                        </button>
+                      </div>
+                      <div class="collapse" id="c-gastos-det">
+                        <div id="c-gastos-list" class="small"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Total -->
+                <div class="col-12">
+                  <div class="card border-soft bg-black-2">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                      <div>
+                        <div class="small text-secondary">Total estimado</div>
+                        <div id="c-total" class="h4 mb-0">—</div>
+                      </div>
+                      <div class="d-flex gap-2">
+                        <button id="c-copy" class="btn btn-outline-light btn-sm" type="button">Copiar enlace</button>
+                        <button id="c-reset" class="btn btn-outline-light btn-sm" type="button">Restablecer</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-3 text-secondary small">
+                <ul class="m-0 ps-3">
+                  <li>El patentamiento varía según sea importado (2%) o nacional/Mercosur (1.5%).</li>
+                  <li>El impuesto de Sellos varía por provincia.</li>
+                  <li>Incluye gastos fijos: título, cédula, chapas patente y formularios.</li>
+                </ul>
+              </div>
+            </div>
+          </div><!-- /tab-content -->
+
+        </div>
+      </div>
+    </div>
+
+    <!-- Aside: info y notas -->
+    <div class="col-12 col-lg-4">
+      <div class="card">
+        <div class="card-body">
+          <h2 class="h6">Notas</h2>
+          <ul class="small text-secondary mb-0 ps-3">
+            <li>Valores orientativos. Pueden variar por normativa local y vigencia.</li>
+            <li>Los importes no incluyen deuda de patentes ni multas.</li>
+            <li>Podés compartir el cálculo con el botón “Copiar enlace”.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div><!-- /row -->
+</div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="{% static 'js/herramientas.transferencia.js' %}"></script>
+{% endblock %}

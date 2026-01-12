@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% load static moneda %}
+
+{% block title %}Comparación — Publicalo{% endblock %}
+
+{% block content %}
+
+<style>
+  /* ====== Comparación v2 (aislado) ====== */
+  .cmp-wrap{ overflow:auto; }
+  .cmp-toolbar{
+    display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center;
+    justify-content:space-between; margin-bottom:.75rem;
+  }
+  .cmp-toolbar .btn{ white-space:nowrap; }
+
+  .cmp-table{
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0;
+    border:1px solid var(--line);
+    border-radius:12px;
+    overflow:hidden;
+  }
+  .cmp-table th,
+  .cmp-table td{
+    background: var(--bg-2);
+    color: var(--text);
+    border-bottom:1px solid var(--line);
+    padding:.75rem .75rem;
+    vertical-align:top;
+  }
+  .cmp-table thead th{
+    position: sticky; top:0; z-index:4;
+    background: #0f131a;
+  }
+  html[data-theme="light"] .cmp-table thead th{ background:#fff; }
+
+  /* Sticky de la 1ª columna */
+  .cmp-table th.cmp-label,
+  .cmp-table td.cmp-label{
+    position: sticky; left:0; z-index:3;
+    min-width: 220px;
+    background: #10141c;
+    font-weight:600;
+  }
+  html[data-theme="light"] .cmp-table th.cmp-label,
+  html[data-theme="light"] .cmp-table td.cmp-label{ background:#ffffff; }
+
+  .cmp-cell{ min-width: 240px; }
+
+  /* Resaltado de diferencias */
+  .cmp-row.cmp-diff .cmp-cell{
+    box-shadow: inset 0 0 0 999px rgba(110,168,254,.09);
+  }
+  html[data-theme="light"] .cmp-row.cmp-diff .cmp-cell{
+    box-shadow: inset 0 0 0 999px rgba(59,130,246,.10);
+  }
+
+  /* Mini header de cada columna */
+  .cmp-item-head{
+    display:flex; align-items:center; gap:.5rem; justify-content:space-between;
+  }
+  .cmp-thumb{
+    width:72px; height:54px; border-radius:8px; overflow:hidden;
+    border:1px solid var(--line); flex:0 0 auto;
+    background:#0f141b; display:grid; place-items:center;
+  }
+  .cmp-thumb img{ width:100%; height:100%; object-fit:cover; }
+
+  .cmp-title{ font-weight:600; line-height:1.2; }
+  .cmp-price{ font-weight:700; margin-top:.25rem; }
+
+  .cmp-actions{ display:flex; gap:.4rem; }
+  .cmp-pill{
+    display:inline-flex; align-items:center; gap:.35rem; border:1px solid var(--line);
+    padding:.18rem .5rem; border-radius:999px; font-size:.8rem;
+    background:rgba(255,255,255,.04);
+  }
+  html[data-theme="light"] .cmp-pill{ background:#fff; }
+
+  .cmp-desc{ max-height:6lh; overflow:auto; }
+
+  @media print{
+    nav, footer, .cmp-toolbar{ display:none !important; }
+    .cmp-table{ border-color:#ddd; }
+    .cmp-table th, .cmp-table td{ border-color:#ddd; color:#000; }
+    .cmp-row.cmp-diff .cmp-cell{ box-shadow:none; background:#fffae6 !important; }
+  }
+</style>
+
+<div class="d-flex align-items-center justify-content-between mb-2">
+  <h1 class="h5 m-0">Comparación</h1>
+  <div class="text-secondary small">
+    {% with n=items|length %}Seleccionados: {{ n }}{% endwith %}
+  </div>
+</div>
+
+{% if not items or items|length < 2 %}
+  <div class="card">
+    <div class="card-body">
+      Necesitás al menos <strong>2</strong> anuncios para comparar.
+      <a class="btn btn-sm btn-primary ms-2" href="{% url 'App1:home' %}">Volver al inicio</a>
+    </div>
+  </div>
+{% else %}
+
+  <div class="cmp-toolbar">
+    <div class="d-flex align-items-center gap-3">
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" id="onlyDiff">
+        <label class="form-check-label" for="onlyDiff">Mostrar solo diferencias</label>
+      </div>
+
+      <button type="button" class="btn btn-outline-light btn-sm" id="btnPrint">Imprimir</button>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-outline-light btn-sm" id="btnClear">Limpiar</button>
+      <a class="btn btn-primary btn-sm" href="{% url 'App1:home' %}">Seguir comparando</a>
+    </div>
+  </div>
+
+  <div class="cmp-wrap">
+    <table class="cmp-table">
+      <thead>
+        <tr>
+          <th class="cmp-label">Ítem</th>
+          {% for a in items %}
+            <th class="cmp-cell">
+              <div class="cmp-item-head">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="cmp-thumb">
+                    {% if a.portada %}<img src="{{ a.portada.url }}" alt="{{ a.titulo }}">{% else %}📷{% endif %}
+                  </span>
+                  <div>
+                    <div class="cmp-title"><a class="text-white text-decoration-none" href="{% url 'App1:detalle' a.slug %}">{{ a.titulo }}</a></div>
+                    <div class="cmp-price">{{ a.precio|moneda:a.moneda }}</div>
+                  </div>
+                </div>
+                <div class="cmp-actions">
+                  <button type="button" class="btn btn-sm btn-outline-light" data-remove-id="{{ a.id }}">Quitar</button>
+                </div>
+              </div>
+            </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {# ==== Imagen principal ==== #}
+        <tr class="cmp-row" data-key="img">
+          <th class="cmp-label">Imagen</th>
+          {% for a in items %}
+            <td class="cmp-cell" data-val="{% if a.portada %}{{ a.portada.url }}{% else %}-{% endif %}">
+              {% if a.portada %}
+                <img src="{{ a.portada.url }}" alt="{{ a.titulo }}" class="round-12 border-soft" style="width:100%; max-width:280px; aspect-ratio:4/3; object-fit:cover;">
+              {% else %}—{% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+
+        {# ==== Precio ==== #}
+        <tr class="cmp-row" data-key="precio">
+          <th class="cmp-label">Precio</th>
+          {% for a in items %}
+            <td class="cmp-cell" data-val="{{ a.moneda }}-{{ a.precio }}">
+              {{ a.precio|moneda:a.moneda }}
+            </td>
+          {% endfor %}
+        </tr>
+
+        {# ==== Condición ==== #}
+        <tr class="cmp-row" data-key="condicion">
+          <th class="cmp-label">Condición</th>
+          {% for a in items %}
+            {% with cond=a.get_condicion_display|default:a.condicion|default:"—" %}
+              <td class="cmp-cell" data-val="{{ cond|lower }}">{{ cond }}</td>
+            {% endwith %}
+          {% endfor %}
+        </tr>
+
+        {# ==== Categoría / Subcategoría ==== #}
+        <tr class="cmp-row" data-key="categoria">
+          <th class="cmp-label">Categoría</th>
+          {% for a in items %}
+            <td class="cmp-cell" data-val="{% if a.categoria %}{{ a.categoria.id }}{% else %}-{% endif %}">
+              {% if a.categoria %}{{ a.categoria.nombre }}{% else %}—{% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+        <tr class="cmp-row" data-key="subcategoria">
+          <th class="cmp-label">Subcategoría</th>
+          {% for a in items %}
+            <td class="cmp-cell" data-val="{% if a.subcategoria %}{{ a.subcategoria.id }}{% else %}-{% endif %}">
+              {% if a.subcategoria %}{{ a.subcategoria.nombre }}{% else %}—{% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+
+        {# ==== Ubicación ==== #}
+        <tr class="cmp-row" data-key="ubicacion">
+          <th class="cmp-label">Ubicación</th>
+          {% for a in items %}
+            {% with u1=a.pais|default_if_none:""|lower u2=a.provincia|default_if_none:""|lower u3=a.ciudad|default_if_none:""|lower %}
+              <td class="cmp-cell" data-val="{% if a.pais or a.provincia or a.ciudad %}{{ u1 }}|{{ u2 }}|{{ u3 }}{% else %}-{% endif %}">
+                {% if a.pais or a.provincia or a.ciudad %}
+                  {{ a.pais|default:"" }}{% if a.provincia %}, {{ a.provincia }}{% endif %}{% if a.ciudad %}, {{ a.ciudad }}{% endif %}
+                {% else %}—{% endif %}
+              </td>
+            {% endwith %}
+          {% endfor %}
+        </tr>
+
+        {# ==== Vendedor ==== #}
+        <tr class="cmp-row" data-key="vendedor">
+          <th class="cmp-label">Vendedor</th>
+          {% for a in items %}
+            <td class="cmp-cell" data-val="{{ a.vendedor.username|lower }}">
+              <a class="text-white text-decoration-none" href="{% url 'App1:vendedor' a.vendedor.username %}">@{{ a.vendedor.username }}</a>
+            </td>
+          {% endfor %}
+        </tr>
+
+        {# ==== Descripción (recortada) ==== #}
+        <tr class="cmp-row" data-key="descripcion">
+          <th class="cmp-label">Descripción</th>
+          {% for a in items %}
+            {% with d=a.descripcion|default:""|truncatechars:280 %}
+              <td class="cmp-cell cmp-desc" data-val="{{ d|lower }}">{{ d|default:"—" }}</td>
+            {% endwith %}
+          {% endfor %}
+        </tr>
+
+        {# ==== Fechas ==== #}
+        <tr class="cmp-row" data-key="fechas">
+          <th class="cmp-label">Fechas</th>
+          {% for a in items %}
+            <td class="cmp-cell" data-val="{{ a.creado|date:'Y-m-d' }}-{{ a.actualizado|date:'Y-m-d' }}">
+              <div class="small text-secondary">
+                Creado: {% if a.creado %}{{ a.creado|date:"d/m/Y H:i" }}{% else %}—{% endif %}<br>
+                Actualizado: {% if a.actualizado %}{{ a.actualizado|date:"d/m/Y H:i" }}{% else %}—{% endif %}
+              </div>
+            </td>
+          {% endfor %}
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  const $ = (sel, ctx=document) => Array.from(ctx.querySelectorAll(sel));
+  const onlyDiff = document.getElementById('onlyDiff');
+  const btnPrint = document.getElementById('btnPrint');
+  const btnClear = document.getElementById('btnClear');
+
+  function recomputeDiffs(){
+    $('.cmp-row').forEach(row => {
+      const vals = $('.cmp-cell', row).map(td => (td.dataset.val || td.textContent).trim().toLowerCase());
+      const allEqual = vals.every(v => v === vals[0]);
+      row.classList.toggle('cmp-diff', !allEqual);
+      row.classList.toggle('cmp-equal', allEqual);
+    });
+    applyOnlyDiff();
+  }
+
+  function applyOnlyDiff(){
+    const hideEqual = onlyDiff && onlyDiff.checked;
+    $('.cmp-row').forEach(r => { r.style.display = (hideEqual && r.classList.contains('cmp-equal')) ? 'none' : ''; });
+  }
+
+  if(onlyDiff){ onlyDiff.addEventListener('change', applyOnlyDiff); }
+
+  // Quitar un ítem (actualiza la query ?ids=)
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-remove-id]');
+    if(!btn) return;
+    const id = String(btn.dataset.removeId);
+    const url = new URL(location.href);
+    const ids = (url.searchParams.get('ids') || '').split(',').filter(Boolean);
+    const next = ids.filter(x => x !== id);
+    if(next.length >= 1){
+      url.searchParams.set('ids', next.join(','));
+      location.href = url.toString();
+    }else{
+      location.href = '/';
+    }
+  });
+
+  // Limpiar
+  if(btnClear){
+    btnClear.addEventListener('click', () => {
+      const url = new URL(location.href);
+      url.searchParams.delete('ids');
+      location.href = '/';
+    });
+  }
+
+  // Imprimir
+  if(btnPrint){ btnPrint.addEventListener('click', () => window.print()); }
+
+  recomputeDiffs();
+})();
+</script>
+{% endblock %}

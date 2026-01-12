@@ -1,0 +1,823 @@
+{% extends "base.html" %}
+{% load static moneda thumbnails %}
+
+{% block title %}{{ anuncio.titulo }} — Publicalo{% endblock %}
+
+{% block meta_description %}{{ anuncio.titulo }} — {% if anuncio.categoria %}{{ anuncio.categoria.nombre }}{% endif %} en Publicalo{% endblock %}
+{% block og_title %}{{ anuncio.titulo }} — Publicalo{% endblock %}
+{% block og_description %}{{ anuncio.descripcion|truncatechars:140 }}{% endblock %}
+{% block og_image %}
+  {% if anuncio.portada %}
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ anuncio.portada.url }}">
+  {% else %}
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-default.jpg' %}">
+  {% endif %}
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  /* ===== Helpers locales (no pisan tu DS) ===== */
+  .round-12{ border-radius:12px; }
+  .round-16{ border-radius:16px; }
+  .border-soft{ border:1px solid rgba(255,255,255,.12) !important; }
+  html[data-theme="light"] .border-soft{ border-color: rgba(0,0,0,.08) !important; }
+  .bg-black-2{ background:rgba(0,0,0,.25); }
+  .object-cover{ object-fit:cover; }
+  .object-contain{ object-fit:contain; }
+
+  /* ===== Skeleton ===== */
+  .skeleton{ width:100%; height:100%; border-radius:16px;
+    background:linear-gradient(90deg, rgba(255,255,255,.06), rgba(255,255,255,.1), rgba(255,255,255,.06));
+    background-size:200% 100%; animation:skeleton 1.4s ease infinite;
+  }
+  @keyframes skeleton { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+  /* ===== Galería ===== */
+  .gallery-main{
+    position:relative; overflow:hidden; border-radius:16px;
+    border:1px solid var(--border-color); background: var(--card-bg);
+  }
+  .gallery-main img{
+    width:100%; height:100%; transition:transform .25s ease, filter .2s ease;
+    cursor:zoom-in; object-fit:contain;
+  }
+  .gallery-main.is-zoomed img{ transform:scale(1.25); filter:brightness(1.06); cursor:zoom-out; }
+
+  .thumb{ position:relative; border:0; background:transparent; padding:0; }
+  .thumb .thumb-img{
+    background: color-mix(in srgb, var(--card-bg) 85%, #000 15%);
+    padding: 4px; border-radius: 12px;
+    border:1px solid var(--border-color);
+    transition:transform .2s ease, border-color .2s ease, opacity .2s ease;
+    box-sizing: border-box;
+  }
+  .thumb:hover .thumb-img{ transform:translateY(-2px); border-color: var(--brand); opacity:.95; }
+  .thumb.active .thumb-img{ outline:2px solid var(--brand); border-color: var(--brand); }
+
+  .gallery-modal .modal-content{
+    background:color-mix(in srgb, var(--bg-2) 80%, transparent);
+    backdrop-filter:blur(8px); border:1px solid var(--border-color); border-radius:16px;
+  }
+  .gallery-stage{
+    position:relative; width:100%; height:70vh; display:flex; align-items:center; justify-content:center;
+    background: var(--card-bg); border-radius:12px;
+  }
+  .gallery-stage img{ max-width:100%; max-height:100%; object-fit:contain; }
+  .gallery-arrow{ position:absolute; top:50%; transform:translateY(-50%); border:0; width:44px; height:44px; border-radius:999px; display:flex; align-items:center; justify-content:center; }
+  .gallery-arrow:hover{ background: color-mix(in srgb, var(--brand) 16%, transparent); }
+  .gallery-arrow-prev{ left:10px; } .gallery-arrow-next{ right:10px; }
+
+  /* ===== Badges de estado ===== */
+  .badge-soft{ background: color-mix(in srgb, var(--brand) 0%, transparent);
+    border:1px solid var(--border-color); padding:.25rem .5rem; border-radius:.5rem; font-weight:600;
+  }
+  .badge-state{ display:inline-block; padding:.2rem .5rem; border-radius:.5rem; font-weight:700; }
+  .badge-state.publicado{ color:#10b981; background:rgba(16,185,129,.14); border:1px solid rgba(16,185,129,.35); }
+  .badge-state.pendiente{ color:#d97706; background:rgba(217,119,6,.14); border:1px solid rgba(217,119,6,.35); }
+  .badge-state.rechazado{ color:#ef4444; background:rgba(239,68,68,.14); border:1px solid rgba(239,68,68,.35); }
+
+  /* ===== Form rating ===== */
+  .rating-row{ display:flex; align-items:center; gap:.5rem; }
+  .rating-row .star{ cursor:pointer; font-size:1.05rem; line-height:1; margin-left:.15rem; color:#ffc107; opacity:.35; user-select:none; }
+  .rating-row .star.active{ opacity:1; }
+  #avgStars .star{ font-size:1.1rem; color:#ffc107; opacity:.35; margin-right:.1rem; }
+  #avgStars .star.active{ opacity:1; }
+
+  /* ===== Descripción — contraste real en ambos temas ===== */
+  .description-body{
+    color: var(--bs-body-color) !important;
+    opacity: 1 !important;
+    line-height: 1.6; font-size: 1rem;
+    white-space: pre-wrap; word-break: break-word;
+  }
+
+  /* ===== Opiniones del vendedor ===== */
+  .review-list{ display:flex; flex-direction:column; gap:.75rem; margin:0; padding:0; list-style:none; }
+  .review-item{
+    display:flex; align-items:flex-start; gap:.9rem; padding:.85rem .95rem;
+    background: var(--card-bg); border:1px solid var(--border-color); border-radius: var(--radius-12);
+    transition: transform .12s ease, box-shadow .18s ease, border-color .18s ease;
+  }
+  @media (hover:hover){
+    .review-item:hover{ transform: translateY(-1px); box-shadow: var(--shadow-soft);
+      border-color: color-mix(in srgb, var(--border-color) 60%, var(--brand) 40%);
+    }
+  }
+  .review-avatar{
+    width:40px; height:40px; min-width:40px; border-radius:999px;
+    display:flex; align-items:center; justify-content:center;
+    background: color-mix(in srgb, var(--card-bg) 85%, #000 15%);
+    border:1px solid var(--border-color); font-weight:700; color: var(--muted);
+  }
+  .review-avatar img{ width:100%; height:100%; object-fit:cover; border-radius:999px; }
+  .review-body{ flex:1 1 auto; min-width:0; }
+  .review-head{ display:flex; align-items:center; gap:.75rem; }
+  .review-username{ font-weight:700; color: var(--bs-body-color); }
+  .rating-chip{
+    display:inline-flex; align-items:center; gap:.35rem; padding:.15rem .5rem; border-radius:.5rem;
+    background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn);
+    border:1px solid color-mix(in srgb, var(--warn) 40%, transparent); font-weight:700; font-size:.88rem;
+  }
+  .review-date{ margin-left:auto; color: var(--muted-2); font-size:.86rem; white-space:nowrap; }
+  .review-comment{ margin-top:.35rem; color: var(--bs-body-color); line-height:1.55; max-width:68ch; word-break: break-word; white-space: pre-wrap; }
+  @media (max-width: 480px){
+    .review-head{ flex-wrap:wrap; }
+    .review-date{ order:2; width:100%; }
+  }
+
+  /* Enlace “Ver todas” sutil */
+  #titulo-valoraciones + a{ color: var(--muted) !important; }
+  #titulo-valoraciones + a:hover{ color: var(--bs-body-color) !important; text-decoration: underline; }
+</style>
+
+<!-- JSON-LD: Product + Offer (+ AggregateRating si existe) -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": "{{ anuncio.titulo|escapejs }}",
+  "description": "{{ anuncio.descripcion|striptags|truncatechars:300|escapejs }}",
+  {% if anuncio.portada or anuncio.imagenes.all %}
+  "image": [
+    {% if anuncio.portada %}"{{ request.scheme }}://{{ request.get_host }}{{ anuncio.portada.url }}"{% if anuncio.imagenes.all %}{% if anuncio.imagenes.all|length > 0 %},{% endif %}{% endif %}{% endif %}
+    {% for im in anuncio.imagenes.all %}"{{ request.scheme }}://{{ request.get_host }}{{ im.imagen.url }}"{% if not forloop.last %},{% endif %}{% endfor %}
+  ],
+  {% endif %}
+  "sku": "{{ anuncio.id }}",
+  "category": "{% if anuncio.categoria %}{{ anuncio.categoria.nombre|escapejs }}{% endif %}",
+  "url": "{{ request.build_absolute_uri|escapejs }}",
+  {% if vendedor_promedio and vendedor_cantidad %}
+  "aggregateRating": {
+    "@type": "AggregateRating",
+    "ratingValue": "{{ vendedor_promedio|floatformat:1 }}",
+    "reviewCount": "{{ vendedor_cantidad }}"
+  },
+  {% endif %}
+  "offers": {
+    "@type": "Offer",
+    "priceCurrency": "{{ anuncio.moneda }}",
+    "price": "{% if anuncio.moneda == 'USD' %}{{ anuncio.precio|floatformat:2 }}{% else %}{{ anuncio.precio|floatformat:0 }}{% endif %}",
+    "availability": "{% if anuncio.estado_publicacion == 'publicado' %}https://schema.org/InStock{% else %}https://schema.org/OutOfStock{% endif %}",
+    "url": "{{ request.build_absolute_uri|escapejs }}"
+  }
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<a class="btn btn-sm btn-outline-light mb-3" href="/" aria-label="Volver al inicio">← Volver</a>
+
+<div class="row g-4 ad-details">
+  <!-- Galería -->
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      <div class="card-body">
+        <div class="ratio ratio-4x3 gallery-main mb-3" id="galeriaPrincipal" aria-label="Galería del producto">
+          {% if anuncio.portada %}
+            <!-- LCP: sin lazy; prioridad alta -->
+            <img id="imgPrincipal"
+                 src="{{ anuncio.portada|thumb:'xl' }}"
+                 alt="Portada de {{ anuncio.titulo }}"
+                 data-index="0"
+                 fetchpriority="high"
+                 decoding="async"
+                 srcset="{% srcset anuncio.portada 'md,lg,xl,2xl' %}"
+                 sizes="{% sizes_attr %}">
+          {% else %}
+            <div class="skeleton" aria-hidden="true"></div>
+          {% endif %}
+        </div>
+
+        {% with gal=anuncio.imagenes.all %}
+          {% if gal %}
+            <div class="row g-2" id="thumbsRow" role="listbox" aria-label="Miniaturas">
+              {% if anuncio.portada %}
+                <div class="col-3 col-sm-2">
+                  <button type="button"
+                          class="thumb w-100 ratio-1x1"
+                          data-src="{{ anuncio.portada|thumb:'xl' }}"
+                          data-srcset="{% srcset anuncio.portada 'md,lg,xl,2xl' %}"
+                          data-full="{{ anuncio.portada|thumb:'2xl' }}"
+                          data-index="0"
+                          aria-label="Ver portada">
+                    <img src="{{ anuncio.portada|thumb:'xxs' }}"
+                         class="w-100 h-100 object-contain thumb-img"
+                         alt="Portada miniatura"
+                         loading="lazy" decoding="async" width="150" height="150">
+                  </button>
+                </div>
+              {% endif %}
+              {% for img in gal %}
+                <div class="col-3 col-sm-2">
+                  <button type="button"
+                          class="thumb w-100 ratio-1x1"
+                          data-src="{{ img.imagen|thumb:'xl' }}"
+                          data-srcset="{% srcset img.imagen 'md,lg,xl,2xl' %}"
+                          data-full="{{ img.imagen|thumb:'2xl' }}"
+                          data-index="{{ forloop.counter }}"
+                          aria-label="Ver imagen {{ forloop.counter }}">
+                    <img src="{{ img.imagen|thumb:'xxs' }}"
+                         class="w-100 h-100 object-contain thumb-img"
+                         alt="Miniatura {{ forloop.counter }}"
+                         loading="lazy" decoding="async" width="150" height="150">
+                  </button>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% if anuncio.portada or anuncio.imagenes.all %}
+          <div class="mt-2">
+            <button type="button" class="btn btn-sm btn-outline-light" id="btnOpenFullscreen">
+              <i class="bi bi-arrows-fullscreen me-1" aria-hidden="true"></i> Ver en pantalla completa
+            </button>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Datos / Info -->
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+          <h1 class="h4 mb-0">{{ anuncio.titulo }}</h1>
+          {% if user.is_authenticated %}
+            <a class="btn btn-sm btn-outline-light" href="{% url 'App1:editar_anuncio' anuncio.slug %}">Editar</a>
+          {% endif %}
+        </div>
+
+        {% if request.user.is_authenticated %}
+          {% if request.user.is_staff or request.user == anuncio.vendedor %}
+            <div class="mb-2">
+              <span class="badge-state {{ anuncio.estado }}">{{ anuncio.get_estado_display }}</span>
+              {% if anuncio.estado == 'rechazado' and anuncio.motivo_rechazo %}
+                <small class="text-secondary ms-2">Motivo: {{ anuncio.motivo_rechazo }}</small>
+              {% endif %}
+            </div>
+          {% endif %}
+        {% endif %}
+
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+          {% if anuncio.categoria %}
+            <span class="badge badge-soft">Categoría</span>
+            <span class="text-secondary">
+              {{ anuncio.categoria.nombre }}{% if anuncio.subcategoria %} / {{ anuncio.subcategoria.nombre }}{% endif %}
+            </span>
+          {% endif %}
+          {% if anuncio.condicion %}
+            <span class="badge badge-soft ms-2">{{ anuncio.get_condicion_display|default:anuncio.condicion }}</span>
+          {% endif %}
+          {% if anuncio.estado_publicacion and anuncio.estado_publicacion != 'publicado' %}
+            <span class="badge badge-soft ms-2">{{ anuncio.get_estado_publicacion_display|default:anuncio.estado_publicacion }}</span>
+          {% endif %}
+          {% if anuncio.es_destacado %}
+            <span class="badge badge-soft ms-2">⭐ Destacado</span>
+          {% endif %}
+        </div>
+
+        <div class="price display-6 fw-bold mb-2">{{ anuncio.precio|moneda:anuncio.moneda }}</div>
+
+        {% if usd_oficial or usd_blue %}
+        <div class="accordion mb-3" id="accCotizacion">
+          <div class="accordion-item bg-transparent border-soft">
+            <h2 class="accordion-header">
+              <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#cotizaCollapse">
+                Ver conversión de moneda
+              </button>
+            </h2>
+            <div id="cotizaCollapse" class="accordion-collapse collapse">
+              <div class="accordion-body">
+                <div class="row g-3">
+                  {% if anuncio.moneda == "ARS" %}
+                    {% if usd_oficial and conv_usd_oficial %}
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">USD (oficial)</div>
+                        <div class="fw-semibold">{{ conv_usd_oficial|moneda:"USD" }}</div>
+                        <div class="small text-secondary">Toma {{ usd_oficial|moneda:"ARS" }} por 1 USD</div>
+                      </div>
+                    {% endif %}
+                    {% if usd_blue and conv_usd_blue %}
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">USD (blue)</div>
+                        <div class="fw-semibold">{{ conv_usd_blue|moneda:"USD" }}</div>
+                        <div class="small text-secondary">Toma {{ usd_blue|moneda:"ARS" }} por 1 USD</div>
+                      </div>
+                    {% endif %}
+                  {% elif anuncio.moneda == "USD" %}
+                    {% if usd_oficial and conv_ars_oficial %}
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">ARS (oficial)</div>
+                        <div class="fw-semibold">{{ conv_ars_oficial|moneda:"ARS" }}</div>
+                        <div class="small text-secondary">1 USD = {{ usd_oficial|moneda:"ARS" }}</div>
+                      </div>
+                    {% endif %}
+                    {% if usd_blue and conv_ars_blue %}
+                      <div class="col-12 col-md-6">
+                        <div class="small text-secondary">ARS (blue)</div>
+                        <div class="fw-semibold">{{ conv_ars_blue|moneda:"ARS" }}</div>
+                        <div class="small text-secondary">1 USD = {{ usd_blue|moneda:"ARS" }}</div>
+                      </div>
+                    {% endif %}
+                  {% endif %}
+                </div>
+                {% if cotiz_fecha %}
+                  <div class="small text-secondary mt-2">Última actualización: {{ cotiz_fecha|date:"d/m/Y H:i" }}</div>
+                {% endif %}
+                <div class="small text-secondary">Las conversiones son estimativas y pueden variar.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if anuncio.pais or anuncio.provincia or anuncio.ciudad or anuncio.ubicacion_display %}
+          <div class="mb-3">
+            <span class="badge badge-soft">Ubicación</span>
+            <div class="text-secondary mt-1">{{ anuncio.ubicacion_display|default_if_none:"" }}</div>
+          </div>
+        {% endif %}
+
+        {% if anuncio.descripcion %}
+          <div class="mb-3">
+            <span class="badge badge-soft">Descripción</span>
+            <div class="mt-2 description-body">{{ anuncio.descripcion|linebreaksbr }}</div>
+          </div>
+        {% endif %}
+
+        {% if anuncio.vendedor %}
+          <div class="d-flex align-items-center gap-3 mt-4 p-3 rounded bg-black-2">
+            <div class="rounded-circle d-flex align-items-center justify-content-center border-soft"
+                 style="width:48px;height:48px;background:rgba(255,255,255,.06);">
+              {% if anuncio.vendedor.perfil and anuncio.vendedor.perfil.avatar %}
+                <img src="{{ anuncio.vendedor.perfil.avatar|thumb:'xs' }}"
+                     class="rounded-circle object-cover" alt="Avatar"
+                     style="width:100%;height:100%;" loading="lazy" decoding="async" width="48" height="48">
+              {% else %}
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4"></circle>
+                  <path d="M4 20c0-4 4-6 8-6s8 2 8 6"></path>
+                </svg>
+                <span class="visually-hidden">{{ anuncio.vendedor.username|slice:":1"|upper }}</span>
+              {% endif %}
+            </div>
+            <div class="flex-grow-1">
+              <div class="small text-secondary mb-1">Vendido por</div>
+              <a class="text-white fw-semibold text-decoration-none" href="{% url 'App1:vendedor' anuncio.vendedor.username %}">{{ anuncio.vendedor.username }}</a>
+              <div class="small mt-1 text-secondary">
+                {% if vendedor_promedio %}
+                  ⭐ {{ vendedor_promedio|floatformat:1 }} / 5
+                  <span class="ms-1">({{ vendedor_cantidad|default:0 }} valoraciones)</span>
+                {% else %}
+                  Sin valoraciones aún
+                {% endif %}
+              </div>
+            </div>
+            <div class="d-flex flex-column gap-2">
+              {% if user.is_authenticated and user.username != anuncio.vendedor.username %}
+                <a class="btn btn-sm btn-outline-light" href="{% url 'App1:vendedor' anuncio.vendedor.username %}#valoraciones">Escribir una reseña</a>
+              {% endif %}
+              <a class="btn btn-sm btn-outline-light" href="{% url 'App1:vendedor' anuncio.vendedor.username %}">Ver perfil</a>
+            </div>
+          </div>
+        {% endif %}
+
+        <!-- Acciones -->
+        <div class="mt-4">
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            {% if user.is_authenticated and user.username != anuncio.vendedor.username %}
+              <a class="btn btn-primary btn-sm" href="{% url 'mensajeria:start' anuncio.id %}">
+                Ir al chat
+              </a>
+            {% endif %}
+
+            {% if anuncio.vendedor.perfil and anuncio.vendedor.perfil.telefono %}
+              {% with phone=anuncio.vendedor.perfil.telefono|urlencode texto="Hola! Vi tu anuncio en Publicalo: "|add:anuncio.titulo|add:" — "|add:request.build_absolute_uri|urlencode %}
+                <a class="btn btn-success btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/{{ phone }}?text={{ texto }}">WhatsApp al vendedor</a>
+              {% endwith %}
+            {% endif %}
+
+            <button
+              type="button"
+              class="btn btn-outline-light btn-sm"
+              data-compare-add
+              data-id="{{ anuncio.id }}"
+              data-title="{{ anuncio.titulo|escape }}"
+              data-url="{% url 'App1:detalle' anuncio.slug %}"
+              data-img="{% if anuncio.portada %}{{ anuncio.portada|thumb:'sm' }}{% endif %}">
+              Agregar a comparar
+            </button>
+
+            <button type="button" class="btn btn-outline-light btn-sm" data-wishlist-toggle data-id="{{ anuncio.id }}">
+              ❤ Guardar
+            </button>
+
+            <button type="button" id="btnCopiarLink" class="btn btn-outline-light btn-sm" data-copy-link data-url="{{ request.build_absolute_uri }}">Copiar link</button>
+          </div>
+          <div id="copiadoToast" class="alert alert-info mt-2 py-2 px-3 d-none" role="alert" aria-live="polite">Link copiado al portapapeles ✅</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Calificaciones: formulario de reseña ligera -->
+    <div class="card mt-3 border border-soft">
+      <div class="card-body">
+        <h2 class="h6 mb-3">Calificaciones</h2>
+
+        {% if messages %}
+          <div class="mb-3">
+            {% for m in messages %}
+              {% if 'error' in m.tags %}
+                <div class="alert alert-danger py-2 px-3 mb-2">{{ m }}</div>
+              {% else %}
+                <div class="alert alert-{{ m.tags|default:'info' }} py-2 px-3 mb-2">{{ m }}</div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% if user.is_authenticated and anuncio.vendedor and user.username != anuncio.vendedor.username %}
+          <form method="post" action="{% url 'App1:vendedor_valorar' anuncio.vendedor.username %}" id="frmRate" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="anuncio" value="{{ anuncio.id }}">
+            <input type="hidden" name="puntuacion" id="rateTotal" value="0">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+
+            <div class="mb-2 d-flex align-items-center">
+              <strong class="me-2">Promedio</strong>
+              <div id="avgStars" class="stars" aria-label="Promedio de la calificación" title="Promedio"></div>
+              <span id="avgNum" class="ms-2 text-secondary small">0.0</span>
+            </div>
+            <div class="progress mb-3" style="height:6px;">
+              <div id="avgBar" class="progress-bar bg-warning" role="progressbar" style="width:0%;" aria-valuenow="0" aria-valuemax="100"></div>
+            </div>
+
+            <div class="rating-row mb-2" data-metric="entrega">
+              <span class="me-auto">Tiempo de entrega</span>
+              <span class="star" data-v="1">★</span><span class="star" data-v="2">★</span><span class="star" data-v="3">★</span><span class="star" data-v="4">★</span><span class="star" data-v="5">★</span>
+            </div>
+            <div class="rating-row mb-2" data-metric="atencion">
+              <span class="me-auto">Atención al cliente</span>
+              <span class="star" data-v="1">★</span><span class="star" data-v="2">★</span><span class="star" data-v="3">★</span><span class="star" data-v="4">★</span><span class="star" data-v="5">★</span>
+            </div>
+            <div class="rating-row mb-2" data-metric="respuesta">
+              <span class="me-auto">Velocidad de respuesta</span>
+              <span class="star" data-v="1">★</span><span class="star" data-v="2">★</span><span class="star" data-v="3">★</span><span class="star" data-v="4">★</span><span class="star" data-v="5">★</span>
+            </div>
+            <div class="rating-row mb-3" data-metric="general">
+              <span class="me-auto">Experiencia general</span>
+              <span class="star" data-v="1">★</span><span class="star" data-v="2">★</span><span class="star" data-v="3">★</span><span class="star" data-v="4">★</span><span class="star" data-v="5">★</span>
+            </div>
+
+            <div class="row g-2">
+              <div class="col-12 col-md-6">
+                <input type="text" class="form-control" name="titulo" placeholder="Título (opcional)" aria-label="Título de la reseña">
+              </div>
+              <div class="col-12">
+                <textarea name="comentario" rows="3" class="form-control" placeholder="Comentá tu experiencia (opcional)" aria-label="Comentario de la reseña"></textarea>
+              </div>
+            </div>
+
+            <div class="mt-3">
+              <button class="btn btn-primary btn-sm" type="submit" id="btnRate" disabled>Enviar reseña</button>
+              <small class="text-secondary ms-2">Tu calificación ayuda a otros compradores.</small>
+            </div>
+          </form>
+        {% else %}
+          <div class="text-secondary">Iniciá sesión para calificar a este vendedor.</div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Opiniones del vendedor (preview) -->
+<section class="mt-4" id="valoraciones" aria-labelledby="titulo-valoraciones">
+  <div class="card">
+    <div class="card-body">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 id="titulo-valoraciones" class="h6 m-0">Opiniones del vendedor</h2>
+        {% if anuncio.vendedor %}
+          <a class="small" href="{% url 'App1:vendedor' anuncio.vendedor.username %}#valoraciones">Ver todas</a>
+        {% endif %}
+      </div>
+
+      {% if ultimas_valoraciones %}
+        <ul class="review-list">
+          {% for r in ultimas_valoraciones %}
+            {% firstof r.puntuacion r.puntaje r.score r.rating r.estrellas 0 as score %}
+            <li class="review-item">
+              <div class="review-avatar">
+                <span class="small">{{ r.comprador.username|slice:":1"|upper }}</span>
+              </div>
+              <div class="review-body">
+                <div class="review-head">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="review-username">{{ r.comprador.username }}</span>
+                    <span class="rating-chip">
+                      <i class="bi bi-star-fill" aria-hidden="true"></i>
+                      <span class="num">{{ score }}/5</span>
+                    </span>
+                  </div>
+                  <span class="review-date">{{ r.creado|date:"d/m/Y" }}</span>
+                </div>
+                {% if r.comentario %}
+                  <div class="review-comment">{{ r.comentario|linebreaksbr }}</div>
+                {% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="text-secondary">Todavía no hay valoraciones para este vendedor.</div>
+      {% endif %}
+
+      {% if user.is_authenticated and anuncio.vendedor and user.username != anuncio.vendedor.username %}
+        <div class="mt-3">
+          <a class="btn btn-primary btn-sm" href="{% url 'App1:vendedor' anuncio.vendedor.username %}#valoraciones">Escribir una reseña</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- Más del vendedor / Similares -->
+{% if del_vendedor %}
+<section class="mt-4" aria-labelledby="titulo-mas-vendedor">
+  <h3 id="titulo-mas-vendedor" class="h6 mb-3">Más productos de este vendedor</h3>
+  <div class="row g-3">
+    {% for p in del_vendedor %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <a class="text-decoration-none" href="{% url 'App1:detalle' p.slug %}">
+          <div class="card featured-card">
+            {% if p.portada %}
+              <img class="card-img-top"
+                   src="{{ p.portada|thumb:'md' }}"
+                   alt="{{ p.titulo }}"
+                   loading="lazy" decoding="async" width="640" height="360"
+                   srcset="{% srcset p.portada 'sm,md,lg,xl' %}"
+                   sizes="{% sizes_attr '(max-width:576px) 50vw, (max-width:992px) 33vw, 25vw' %}">
+            {% else %}
+              {% with im=p.imagenes.all|first %}{% if im %}
+                <img class="card-img-top"
+                     src="{{ im.imagen|thumb:'md' }}"
+                     alt="{{ p.titulo }}"
+                     loading="lazy" decoding="async" width="640" height="360"
+                     srcset="{% srcset im.imagen 'sm,md,lg,xl' %}"
+                     sizes="{% sizes_attr '(max-width:576px) 50vw, (max-width:992px) 33vw, 25vw' %}">
+              {% endif %}{% endwith %}
+            {% endif %}
+            <div class="card-body">
+              <div class="card-title h6">{{ p.titulo|truncatewords:7 }}</div>
+              {% if p.precio %}<div class="card-price">{{ p.precio|moneda:p.moneda }}</div>{% endif %}
+            </div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if similares %}
+<section class="mt-4" aria-labelledby="titulo-similares">
+  <h3 id="titulo-similares" class="h6 mb-3">También te puede interesar</h3>
+  <div class="row g-3">
+    {% for p in similares %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <a class="text-decoration-none" href="{% url 'App1:detalle' p.slug %}">
+          <div class="card featured-card">
+            {% if p.portada %}
+              <img class="card-img-top"
+                   src="{{ p.portada|thumb:'md' }}"
+                   alt="{{ p.titulo }}"
+                   loading="lazy" decoding="async" width="640" height="360"
+                   srcset="{% srcset p.portada 'sm,md,lg,xl' %}"
+                   sizes="{% sizes_attr '(max-width:576px) 50vw, (max-width:992px) 33vw, 25vw' %}">
+            {% else %}
+              {% with im=p.imagenes.all|first %}{% if im %}
+                <img class="card-img-top"
+                     src="{{ im.imagen|thumb:'md' }}"
+                     alt="{{ p.titulo }}"
+                     loading="lazy" decoding="async" width="640" height="360"
+                     srcset="{% srcset im.imagen 'sm,md,lg,xl' %}"
+                     sizes="{% sizes_attr '(max-width:576px) 50vw, (max-width:992px) 33vw, 25vw' %}">
+              {% endif %}{% endwith %}
+            {% endif %}
+            <div class="card-body">
+              <div class="card-title h6">{{ p.titulo|truncatewords:7 }}</div>
+              {% if p.precio %}<div class="card-price">{{ p.precio|moneda:p.moneda }}</div>{% endif %}
+            </div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Modal Fullscreen Galería -->
+<div class="modal fade gallery-modal" id="galleryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content p-2">
+      <div class="modal-body p-0">
+        <div class="gallery-stage" id="galleryStage">
+          <img id="galleryImg" alt="Imagen del producto en pantalla completa">
+          <button type="button" class="btn btn-outline-light gallery-arrow gallery-arrow-prev" id="galleryPrev" aria-label="Anterior">
+            <i class="bi bi-chevron-left" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="btn btn-outline-light gallery-arrow gallery-arrow-next" id="galleryNext" aria-label="Siguiente">
+            <i class="bi bi-chevron-right" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+      <div class="p-2 d-flex justify-content-between align-items-center">
+        <div class="small text-secondary"><span id="galleryCounter">1</span> / <span id="galleryTotal">1</span></div>
+        <button type="button" class="btn btn-outline-light btn-sm" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  /* ===== Thumbs -> imagen principal ===== */
+  (function(){
+    const principal = document.getElementById('imgPrincipal');
+    const thumbsRow = document.getElementById('thumbsRow');
+    const wrap = document.getElementById('galeriaPrincipal');
+    if(!principal || !thumbsRow) return;
+
+    function setActive(idx){
+      thumbsRow.querySelectorAll('.thumb').forEach(btn=>{
+        btn.classList.toggle('active', String(btn.getAttribute('data-index'))===String(idx));
+      });
+      principal.setAttribute('data-index', idx);
+    }
+
+    thumbsRow.addEventListener('click', function(e){
+      const btn = e.target.closest('.thumb');
+      if(!btn) return;
+
+      const src = btn.getAttribute('data-src');
+      const srcset = btn.getAttribute('data-srcset');
+      const idx = btn.getAttribute('data-index');
+
+      if(src){
+        // Reset zoom si estaba activo
+        if (wrap) wrap.classList.remove('is-zoomed');
+        principal.style.transformOrigin = '50% 50%';
+
+        // Actualizar imagen principal (src + srcset)
+        principal.src = src;
+        if (srcset) { principal.setAttribute('srcset', srcset); }
+        else { principal.removeAttribute('srcset'); }
+
+        // Alt accesible desde la miniatura (si existiera)
+        const thumbImg = btn.querySelector('img');
+        if (thumbImg && thumbImg.alt) principal.alt = thumbImg.alt.replace('Miniatura', 'Imagen');
+
+        setActive(idx);
+        principal.decoding = 'async';
+      }
+    });
+
+    const firstActive = thumbsRow.querySelector('.thumb[data-index="0"]');
+    if(firstActive) firstActive.classList.add('active');
+  })();
+
+  /* ===== Copiar link ===== */
+  (function(){
+    const btn = document.querySelector('[data-copy-link]');
+    const toast = document.getElementById('copiadoToast');
+    if(!btn || !toast) return;
+    btn.addEventListener('click', async ()=>{
+      const url = btn.getAttribute('data-url') || window.location.href;
+      try{ await navigator.clipboard.writeText(url); }
+      catch(_){
+        const tmp = document.createElement('input');
+        tmp.value = url; document.body.appendChild(tmp); tmp.select(); document.execCommand('copy'); document.body.removeChild(tmp);
+      }
+      toast.classList.remove('d-none'); setTimeout(()=> toast.classList.add('d-none'), 1700);
+    });
+  })();
+
+  /* ===== Form rating ===== */
+  (function(){
+    const rows = document.querySelectorAll('.rating-row');
+    const totalInput = document.getElementById('rateTotal');
+    const avgStars = document.getElementById('avgStars');
+    const avgNum = document.getElementById('avgNum');
+    const avgBar = document.getElementById('avgBar');
+    const btn = document.getElementById('btnRate');
+    if(!rows.length || !totalInput || !avgStars || !avgNum || !avgBar || !btn) return;
+
+    const values = {};
+    function renderAvg(){
+      const vals = Object.values(values).filter(Boolean);
+      const avg = vals.length ? (vals.reduce((a,b)=>a+b,0) / vals.length) : 0;
+      const overall = Math.max(0, Math.min(5, Math.round(avg || 0)));
+      totalInput.value = overall;
+      const pct = (avg/5)*100;
+      avgNum.textContent = (avg || 0).toFixed(1);
+      avgBar.style.width = pct + '%';
+      avgBar.setAttribute('aria-valuenow', Math.round(pct));
+      avgStars.innerHTML = '';
+      for(let i=1;i<=5;i++){
+        const s = document.createElement('span'); s.textContent = '★';
+        s.className = 'star ' + (i <= Math.round(avg) ? 'active' : '');
+        avgStars.appendChild(s);
+      }
+      btn.disabled = overall === 0;
+    }
+    rows.forEach(row => {
+      const metric = row.getAttribute('data-metric');
+      row.querySelectorAll('.star').forEach(st => {
+        st.addEventListener('click', () => {
+          const v = parseInt(st.getAttribute('data-v'),10);
+          values[metric] = v;
+          row.querySelectorAll('.star').forEach(s => {
+            const sv = parseInt(s.getAttribute('data-v'),10);
+            s.classList.toggle('active', sv <= v);
+          });
+          renderAvg();
+        });
+      });
+    });
+    renderAvg();
+  })();
+
+  /* ===== Zoom & fullscreen ===== */
+  (function(){
+    const wrap = document.getElementById('galeriaPrincipal');
+    const img = document.getElementById('imgPrincipal');
+    if(!wrap || !img) return;
+
+    let zoomed = false;
+    wrap.addEventListener('mousemove', (e)=>{
+      if(!zoomed) return;
+      const rect = wrap.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 100;
+      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      img.style.transformOrigin = `${x}% ${y}%`;
+    }, {passive:true});
+    wrap.addEventListener('mouseenter', ()=>{ zoomed = true; wrap.classList.add('is-zoomed'); });
+    wrap.addEventListener('mouseleave', ()=>{ zoomed = false; wrap.classList.remove('is-zoomed'); img.style.transformOrigin = '50% 50%'; });
+    wrap.addEventListener('click', ()=>{ zoomed = !zoomed; wrap.classList.toggle('is-zoomed', zoomed); });
+
+    // Fullscreen
+    const thumbs = Array.from(document.querySelectorAll('#thumbsRow .thumb'));
+    const images = thumbs.map(t => t.getAttribute('data-full') || t.getAttribute('data-src'));
+    if(!images.length && img) images.push(img.currentSrc || img.src);
+
+    const btnOpen = document.getElementById('btnOpenFullscreen');
+    const modalEl = document.getElementById('galleryModal');
+    if(!btnOpen || !modalEl) return;
+
+    const bsModal = new bootstrap.Modal(modalEl);
+    const stageImg = document.getElementById('galleryImg');
+    const counter = document.getElementById('galleryCounter');
+    const total = document.getElementById('galleryTotal');
+    const btnPrev = document.getElementById('galleryPrev');
+    const btnNext = document.getElementById('galleryNext');
+
+    let idx = parseInt(img.getAttribute('data-index') || '0', 10);
+    total.textContent = images.length;
+
+    function render(){
+      if(!images.length) return;
+      idx = (idx + images.length) % images.length;
+      stageImg.src = images[idx];
+      counter.textContent = (idx+1);
+    }
+
+    btnOpen.addEventListener('click', ()=>{
+      const current = img.getAttribute('data-index');
+      if(current !== null) idx = parseInt(current, 10);
+      render(); bsModal.show();
+    });
+
+    btnPrev.addEventListener('click', ()=>{ idx--; render(); });
+    btnNext.addEventListener('click', ()=>{ idx++; render(); });
+
+    modalEl.addEventListener('keydown', (e)=>{
+      if(e.key === 'ArrowLeft') { idx--; render(); }
+      else if(e.key === 'ArrowRight'){ idx++; render(); }
+    });
+
+    let startX = 0, endX = 0;
+    const stage = document.getElementById('galleryStage');
+    stage.addEventListener('touchstart', (e)=>{ startX = e.changedTouches[0].screenX; }, {passive:true});
+    stage.addEventListener('touchend', (e)=>{
+      endX = e.changedTouches[0].screenX;
+      const dx = endX - startX;
+      if(Math.abs(dx) > 40){ if(dx < 0){ idx++; } else { idx--; } render(); }
+    }, {passive:true});
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,175 @@
+{# templates/editor/dashboard.html #}
+{% extends "base.html" %}
+{% load static %}
+{% load humanize %}
+
+{% block title %}Editor — Panel{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/editor.css' %}">
+{% endblock %}
+
+{% block content %}
+<h1 class="h5 mb-3">Panel del Editor</h1>
+
+{# ======= Tarjetas principales ======= #}
+<div class="row g-3 mb-3">
+  <div class="col-12 col-md-6 col-lg-3">
+    <a class="text-decoration-none text-white" href="{% url 'editor:categorias_list' %}">
+      <div class="card card-hover h-100">
+        <div class="card-body">
+          <div class="small text-secondary">Gestionar</div>
+          <div class="h5 m-0">Categorías</div>
+          <div class="mt-2 text-secondary small">{{ total_categorias|default:0|intcomma }} en total</div>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <div class="col-12 col-md-6 col-lg-3">
+    <a class="text-decoration-none text-white" href="{% url 'editor:subcategorias_list' %}">
+      <div class="card card-hover h-100">
+        <div class="card-body">
+          <div class="small text-secondary">Gestionar</div>
+          <div class="h5 m-0">Subcategorías</div>
+          <div class="mt-2 text-secondary small">{{ total_subcategorias|default:0|intcomma }} en total</div>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  <div class="col-12 col-md-6 col-lg-3">
+    <a class="text-decoration-none text-white" href="{% url 'editor:anuncios_list' %}">
+      <div class="card card-hover h-100">
+        <div class="card-body">
+          <div class="small text-secondary">Moderación</div>
+          <div class="h5 m-0">Anuncios</div>
+          <div class="mt-2 text-secondary small">
+            Total: {{ total_anuncios|default:0|intcomma }} • Activos: {{ activos|default:0|intcomma }} • ⭐ {{ destacados|default:0|intcomma }}
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+
+  {# Link a Suscripciones #}
+  <div class="col-12 col-md-6 col-lg-3">
+    <a class="text-decoration-none text-white" href="{% url 'editor:subs_list' %}">
+      <div class="card card-hover h-100">
+        <div class="card-body">
+          <div class="small text-secondary">Suscripciones</div>
+          <div class="d-flex flex-wrap align-items-center gap-3 mt-1">
+            <div>
+              <div class="small text-secondary">Totales</div>
+              <div class="h5 m-0">{{ subs_total|default:0|intcomma }}</div>
+            </div>
+            <div>
+              <div class="small text-secondary">Premium activas</div>
+              <div class="h5 m-0">{{ subs_premium_activas|default:0|intcomma }}</div>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+            <div>
+              <div class="small text-secondary">MRR</div>
+              <div class="h5 m-0">
+                {% if mrr %}$ {{ mrr|floatformat:2|intcomma }}{% else %}—{% endif %}
+              </div>
+            </div>
+            <div>
+              <div class="small text-secondary">Churn 30d</div>
+              <div class="h5 m-0">
+                {% if churn_rate_30d %}{{ churn_rate_30d|floatformat:2 }}%{% else %}—{% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+{# ======= Gráficos de tendencia (últimas 8 semanas) ======= #}
+<div class="row g-3">
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between">
+          <h2 class="h6 m-0">Altas de usuarios por semana</h2>
+          <span class="badge-soft small">Últimas 8</span>
+        </div>
+
+        {% if weekly_users %}
+          {% with wus=weekly_users|dictsortreversed:"n" %}
+            {% with wu_max=wus.0.n %}
+              {% if not wu_max %}{% with 1 as wu_max %}{% endwith %}{% endif %}
+              <div class="mini-chart mt-3" role="img" aria-label="Altas de usuarios semanales">
+                <ul class="bars">
+                  {% for item in weekly_users %}
+                    <li class="bar-item" title="{{ item.n }} usuarios — semana {{ item.sem|date:'d/m' }}">
+                      <div class="bar" style="height:{% widthratio item.n wu_max 100 %}%"></div>
+                      <div class="tick" aria-hidden="true">{{ item.sem|date:"d/m" }}</div>
+                    </li>
+                  {% endfor %}
+                </ul>
+              </div>
+              <div class="legend mt-2 text-secondary small">
+                {% with first_u=weekly_users.0 last_u=weekly_users|last %}
+                  Cada barra representa la semana que inicia el {{ first_u.sem|date:"d/m" }} a {{ last_u.sem|date:"d/m" }}.
+                {% endwith %}
+              </div>
+            {% endwith %}
+          {% endwith %}
+        {% else %}
+          <div class="empty-state py-4">
+            <div class="empty-emoji">🗓️</div>
+            <p class="text-secondary mb-0 small">Sin datos recientes de altas.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between">
+          <h2 class="h6 m-0">Altas de suscripciones por semana</h2>
+          <span class="badge-soft small">Últimas 8</span>
+        </div>
+
+        {% if weekly_subs %}
+          {% with wss=weekly_subs|dictsortreversed:"n" %}
+            {% with ws_max=wss.0.n %}
+              {% if not ws_max %}{% with 1 as ws_max %}{% endwith %}{% endif %}
+              <div class="mini-chart mt-3" role="img" aria-label="Altas de suscripciones semanales">
+                <ul class="bars">
+                  {% for item in weekly_subs %}
+                    <li class="bar-item" title="{{ item.n }} suscripciones — semana {{ item.sem|date:'d/m' }}">
+                      <div class="bar" style="height:{% widthratio item.n ws_max 100 %}%"></div>
+                      <div class="tick" aria-hidden="true">{{ item.sem|date:"d/m" }}</div>
+                    </li>
+                  {% endfor %}
+                </ul>
+              </div>
+              <div class="legend mt-2 text-secondary small">
+                {% with first_s=weekly_subs.0 last_s=weekly_subs|last %}
+                  Cada barra representa la semana que inicia el {{ first_s.sem|date:"d/m" }} a {{ last_s.sem|date:"d/m" }}.
+                {% endwith %}
+              </div>
+            {% endwith %}
+          {% endwith %}
+        {% else %}
+          <div class="empty-state py-4">
+            <div class="empty-emoji">📉</div>
+            <p class="text-secondary mb-0 small">Sin datos recientes de suscripciones.</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>document.body.setAttribute('data-editor-panel','');</script>
+{% endblock %}

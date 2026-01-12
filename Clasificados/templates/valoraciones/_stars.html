@@ -1,0 +1,15 @@
+{% comment %} Uso: {% include "valoraciones/_stars.html" with score=promedio size="sm" %} {% endcomment %}
+{% with s=score|default:0 %}
+  {% with full=s|floatformat:0 %}
+    <span class="stars stars-{{ size|default:"sm" }}">
+      {% for i in "12345" %}
+        {% if forloop.counter <= full %}★{% else %}☆{% endif %}
+      {% endfor %}
+    </span>
+  {% endwith %}
+{% endwith %}
+<style>
+  .stars { letter-spacing: .12rem; }
+  .stars-sm { font-size: .95rem; color: #ffd166; }
+  .stars-lg { font-size: 1.15rem; color: #ffd166; }
+</style>

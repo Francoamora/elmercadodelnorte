@@ -1,0 +1,93 @@
+{# templates/cuenta/perfil_form.html #}
+{% extends "base.html" %}
+{% block title %}Editar perfil{% endblock %}
+
+{% block content %}
+<a class="btn btn-sm btn-outline-light mb-3" href="/u/{{ request.user.username }}/">← Volver</a>
+
+<div class="card text-dark">
+  <div class="card-body">
+    <h1 class="h6 mb-3">Editar perfil</h1>
+
+    {% if not is_premium %}
+      <div class="alert alert-warning py-2 px-3 mb-3">
+        <strong>Tip:</strong> Las opciones como <em>WhatsApp visible</em> y los enlaces destacados del perfil
+        se muestran sólo con <strong>Premium vigente</strong>. Podés guardar tus datos; cuando actives Premium se verán automáticamente.
+      </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" class="row g-3">
+      {% csrf_token %}
+
+      <div class="col-12 col-md-6">
+        <label class="form-label">Alias</label>
+        {{ form.alias }}
+        {% if form.alias.errors %}<div class="text-danger small">{{ form.alias.errors|striptags }}</div>{% endif %}
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label class="form-label">Teléfono</label>
+        {{ form.telefono }}
+        {% if form.telefono.errors %}<div class="text-danger small">{{ form.telefono.errors|striptags }}</div>{% endif %}
+
+        {# Si existe el boolean 'whatsapp' en tu Modelo/Form, lo mostramos #}
+        {% if form.whatsapp %}
+          <div class="form-check mt-2">
+            {{ form.whatsapp }} <label class="form-check-label">Tiene WhatsApp (visible sólo con Premium)</label>
+            {% if form.whatsapp.errors %}<div class="text-danger small">{{ form.whatsapp.errors|striptags }}</div>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="col-12">
+        <label class="form-label">Bio</label>
+        {{ form.bio }}
+        {% if form.bio.errors %}<div class="text-danger small">{{ form.bio.errors|striptags }}</div>{% endif %}
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label class="form-label">Avatar</label>
+        {{ form.avatar }}
+        {% if form.avatar.errors %}<div class="text-danger small">{{ form.avatar.errors|striptags }}</div>{% endif %}
+        {% if perfil and perfil.avatar %}
+          <div class="mt-2">
+            <img alt="Avatar actual" src="{{ perfil.avatar.url }}" style="max-width:120px;border-radius:999px;">
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label class="form-label">Sitio web</label>
+        {{ form.sitio_web }}
+        {% if form.sitio_web.errors %}<div class="text-danger small">{{ form.sitio_web.errors|striptags }}</div>{% endif %}
+        {% if form.mostrar_email %}
+          <div class="form-check mt-2">
+            {{ form.mostrar_email }} <label class="form-check-label">Mostrar email público</label>
+            {% if form.mostrar_email.errors %}<div class="text-danger small">{{ form.mostrar_email.errors|striptags }}</div>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="col-12 col-md-4">
+        <label class="form-label">Ciudad</label>
+        {{ form.ciudad }}
+        {% if form.ciudad.errors %}<div class="text-danger small">{{ form.ciudad.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label">Provincia/Estado</label>
+        {{ form.provincia }}
+        {% if form.provincia.errors %}<div class="text-danger small">{{ form.provincia.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="form-label">País</label>
+        {{ form.pais }}
+        {% if form.pais.errors %}<div class="text-danger small">{{ form.pais.errors|striptags }}</div>{% endif %}
+      </div>
+
+      <div class="col-12">
+        <button class="btn btn-primary">Guardar cambios</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

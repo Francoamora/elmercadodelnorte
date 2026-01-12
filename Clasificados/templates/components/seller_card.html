@@ -1,0 +1,54 @@
+{# expects: anuncio (con .vendedor), y opcional rating_avg, rating_count #}
+<div class="card mb-3" style="border-color: var(--border-color);">
+  <div class="card-body d-flex gap-3 align-items-center">
+    <img src="{{ anuncio.vendedor.profile.avatar.url|default_if_none:'' }}" alt="{{ anuncio.vendedor.username }}"
+         class="rounded-circle" style="width:56px;height:56px;object-fit:cover;background:#111;">
+    <div class="flex-grow-1">
+      <div class="d-flex align-items-center gap-2">
+        <a class="h6 m-0 text-white text-decoration-none" href="{% url 'App1:vendedor' anuncio.vendedor.username %}">
+          {{ anuncio.vendedor.get_full_name|default:anuncio.vendedor.username }}
+        </a>
+        {% if anuncio.vendedor.profile.is_verified %}
+          <span class="badge bg-success"><i class="bi bi-patch-check-fill me-1"></i>Verificado</span>
+        {% endif %}
+        {% if anuncio.vendedor.profile.is_top_seller %}
+          <span class="badge bg-warning text-dark"><i class="bi bi-trophy-fill me-1"></i>Top vendedor</span>
+        {% endif %}
+      </div>
+
+      <div class="small text-secondary">
+        <span class="me-2">
+          {% with avg=rating_avg|default:anuncio.vendedor.profile.rating_avg count=rating_count|default:anuncio.vendedor.profile.rating_count %}
+            {% if avg %}⭐ {{ avg|floatformat:1 }} / 5{% else %}Sin valoraciones{% endif %}
+            {% if count %} ({{ count }}){% endif %}
+          {% endwith %}
+        </span>
+        {% if anuncio.vendedor.profile.city or anuncio.vendedor.profile.region %}
+          · {{ anuncio.vendedor.profile.city|default:'' }}{% if anuncio.vendedor.profile.region %}, {{ anuncio.vendedor.profile.region }}{% endif %}
+        {% endif %}
+        {% if anuncio.vendedor.profile.response_time %}
+          · Responde en ~{{ anuncio.vendedor.profile.response_time }}
+        {% endif %}
+      </div>
+
+      <div class="mt-2 d-flex flex-wrap gap-2">
+        <a class="btn btn-primary btn-sm" href="{% url 'mensajeria:nuevo' anuncio.vendedor.username %}">
+          <i class="bi bi-chat-dots me-1"></i> Contactar
+        </a>
+        <a class="btn btn-outline-light btn-sm" href="{% url 'App1:vendedor' anuncio.vendedor.username %}">
+          <i class="bi bi-person-lines-fill me-1"></i> Ver perfil
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'App1:vendedor' anuncio.vendedor.username %}?tab=listings">
+          <i class="bi bi-grid-3x3-gap me-1"></i> Más del vendedor
+        </a>
+      </div>
+    </div>
+
+    {# estado online opcional #}
+    {% if anuncio.vendedor.profile.is_online %}
+      <span class="badge rounded-pill bg-success"><span class="me-1" style="display:inline-block;width:8px;height:8px;background:#0f0;border-radius:999px;"></span>Online</span>
+    {% else %}
+      <span class="badge rounded-pill bg-secondary">Offline</span>
+    {% endif %}
+  </div>
+</div>

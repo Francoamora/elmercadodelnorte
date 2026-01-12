@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% load static moneda cache %}
+
+{% block title %}Mis favoritos — Publicalo{% endblock %}
+
+{% block content %}
+<a class="btn btn-sm btn-outline-light mb-3" href="/">← Volver</a>
+
+<h1 class="h5 mb-3">Mis favoritos</h1>
+
+{% if page_obj %}
+  {% with items=page_obj %}
+    {% if items and items|length > 0 %}
+      <div id="favGrid" class="row g-3">
+        {% for a in items %}
+          <div class="col-12 col-sm-6 col-lg-3 fav-card">
+            <div class="card card-hover h-100 position-relative">
+              {% if user.is_authenticated %}
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-light fav-toggle position-absolute top-0 end-0 m-2 px-2 py-1"
+                  data-id="{{ a.id }}"
+                  data-url="{% url 'App1:toggle_favorito' a.id %}"
+                  aria-label="Quitar de favoritos"
+                  title="Quitar de favoritos"
+                  style="backdrop-filter: blur(4px); border-radius: 999px;"
+                >
+                  <span class="fav-emoji">❤️</span>
+                </button>
+              {% endif %}
+
+              {% cache 45 card_fav a.id a.actualizado %}
+                <a class="text-white text-decoration-none" href="{% url 'App1:detalle' a.slug %}">
+                  {% if a.portada_thumb %}
+                    <img src="{{ a.portada_thumb.url }}"
+                         alt="{{ a.titulo }}"
+                         class="card-img-top ratio-16x9 object-cover"
+                         loading="lazy" decoding="async">
+                  {% elif a.portada %}
+                    <img src="{{ a.portada.url }}"
+                         alt="{{ a.titulo }}"
+                         class="card-img-top ratio-16x9 object-cover"
+                         loading="lazy" decoding="async">
+                  {% else %}
+                    <div class="ratio-16x9 skeleton"></div>
+                  {% endif %}
+                  <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between">
+                      <strong class="d-block">{{ a.titulo|truncatechars:40 }}</strong>
+                      {% if a.categoria %}
+                        <span class="badge-soft ms-2">{{ a.categoria.nombre }}</span>
+                      {% endif %}
+                    </div>
+                    <div class="mt-1 price">{{ a.precio|moneda }}</div>
+                  </div>
+                </a>
+              {% endcache %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      {% if page_obj.paginator.num_pages > 1 %}
+        <nav class="mt-3" aria-label="Paginación">
+          <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}
+              <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Anterior</a>
+              </li>
+            {% else %}
+              <li class="page-item disabled"><span class="page-link">Anterior</span></li>
+            {% endif %}
+
+            {% for i in page_obj.paginator.page_range %}
+              {% if i == page_obj.number %}
+                <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+              {% else %}
+                <li class="page-item"><a class="page-link" href="?page={{ i }}">{{ i }}</a></li>
+              {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+              <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}">Siguiente</a>
+              </li>
+            {% else %}
+              <li class="page-item disabled"><span class="page-link">Siguiente</span></li>
+            {% endif %}
+          </ul>
+        </nav>
+      {% endif %}
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-emoji">🤍</div>
+        <p class="text-secondary mb-0">No tenés anuncios guardados en favoritos.</p>
+      </div>
+    {% endif %}
+  {% endwith %}
+
+{% else %}
+  {% with items=anuncios %}
+    {% if items and items|length > 0 %}
+      <div id="favGrid" class="row g-3">
+        {% for a in items %}
+          <div class="col-12 col-sm-6 col-lg-3 fav-card">
+            <div class="card card-hover h-100 position-relative">
+              {% if user.is_authenticated %}
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-light fav-toggle position-absolute top-0 end-0 m-2 px-2 py-1"
+                  data-id="{{ a.id }}"
+                  data-url="{% url 'App1:toggle_favorito' a.id %}"
+                  aria-label="Quitar de favoritos"
+                  title="Quitar de favoritos"
+                  style="backdrop-filter: blur(4px); border-radius: 999px;"
+                >
+                  <span class="fav-emoji">❤️</span>
+                </button>
+              {% endif %}
+
+              {% cache 45 card_fav a.id a.actualizado %}
+                <a class="text-white text-decoration-none" href="{% url 'App1:detalle' a.slug %}">
+                  {% if a.portada_thumb %}
+                    <img src="{{ a.portada_thumb.url }}"
+                         alt="{{ a.titulo }}"
+                         class="card-img-top ratio-16x9 object-cover"
+                         loading="lazy" decoding="async">
+                  {% elif a.portada %}
+                    <img src="{{ a.portada.url }}"
+                         alt="{{ a.titulo }}"
+                         class="card-img-top ratio-16x9 object-cover"
+                         loading="lazy" decoding="async">
+                  {% else %}
+                    <div class="ratio-16x9 skeleton"></div>
+                  {% endif %}
+                  <div class="card-body">
+                    <div class="d-flex align-items-start justify-content-between">
+                      <strong class="d-block">{{ a.titulo|truncatechars:40 }}</strong>
+                      {% if a.categoria %}
+                        <span class="badge-soft ms-2">{{ a.categoria.nombre }}</span>
+                      {% endif %}
+                    </div>
+                    <div class="mt-1 price">{{ a.precio|moneda }}</div>
+                  </div>
+                </a>
+              {% endcache %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-emoji">🤍</div>
+        <p class="text-secondary mb-0">No tenés anuncios guardados en favoritos.</p>
+      </div>
+    {% endif %}
+  {% endwith %}
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  // Quitar de favoritos con fade-out y actualizar contador
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.fav-toggle');
+    if (!btn) return;
+    e.preventDefault();
+    try{
+      const url = btn.getAttribute('data-url');
+      await fetch(url, { method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')}});
+
+      const col = btn.closest('.fav-card');
+      if (col) {
+        col.classList.add('fade-out');
+        col.addEventListener('transitionend', () => col.remove(), { once: true });
+      }
+
+      const counter = document.getElementById('favCounter');
+      if (counter) {
+        let n = parseInt(counter.textContent || '0', 10);
+        counter.textContent = Math.max(0, n-1);
+      }
+
+      const grid = document.getElementById('favGrid');
+      setTimeout(() => {
+        if (grid && grid.children.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'col-12';
+          empty.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-emoji">🤍</div>
+              <p class="text-secondary mb-0">No tenés anuncios guardados en favoritos.</p>
+            </div>`;
+          grid.parentElement.replaceWith(empty);
+        }
+      }, 300);
+    }catch(err){ console.error(err); }
+  });
+
+  function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return decodeURIComponent(parts.pop().split(';').shift());
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,468 @@
+{% load static favoritos moneda editor_perms cache %}
+{% with ver=STATIC_VERSION|default:'20250901' %}
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Publicalo - Clasificados Simples y Rápidos{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  {# Canonical #}
+  {% if request %}<link rel="canonical" href="{{ request.build_absolute_uri }}">{% endif %}
+
+  {# Performance hints #}
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="//cdn.jsdelivr.net">
+
+  {# Stylesheets (orden correcto) #}
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/gallery-pro.css' %}?v={{ ver }}">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v={{ ver }}">
+  {# <-- NUEVO: hoja(s) extra específicas por página (e.g. profile.css) #}
+  {% block extra_css %}{% endblock %}
+
+  {# Favicons #}
+  <link rel="icon" href="{% static 'favicons/favicon.ico' %}" sizes="any">
+  <link rel="icon" href="{% static 'favicons/favicon.svg' %}" type="image/svg+xml">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'favicons/favicon-32x32.png' %}">
+  <link rel="icon" type="image/png" sizes="16x16" href="{% static 'favicons/favicon-16x16.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'favicons/apple-touch-icon.png' %}">
+  <link rel="manifest" href="{% static 'favicons/site.webmanifest' %}">
+  <link rel="mask-icon" href="{% static 'favicons/safari-pinned-tab.svg' %}" color="#6366f1">
+  <meta name="theme-color" content="#6366f1">
+
+  {% block meta %}
+    <meta name="description" content="{% block meta_description %}Publica y encuentra lo que buscas. Clasificados simples, rápidos y seguros para comprar, vender y conectar.{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}Publicalo - Clasificados Gratis{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}La plataforma más simple para publicar y encontrar lo que necesitas. Compra, vende y conecta de forma segura.{% endblock %}">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ request.build_absolute_uri|default:'' }}">
+    {% block og_image %}
+      <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/og-default.jpg' %}">
+      <meta property="og:image:width" content="1200">
+      <meta property="og:image:height" content="630">
+    {% endblock %}
+    <meta name="twitter:card" content="summary_large_image">
+  {% endblock %}
+
+  {# Iconos + fuentes #}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  {% block extra_head %}{% endblock %}
+
+  {# JSON-LD WebSite + SearchAction #}
+  {% if request %}
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@type":"WebSite",
+    "name":"Publicalo",
+    "url":"{{ request.scheme }}://{{ request.get_host }}",
+    "potentialAction":{
+      "@type":"SearchAction",
+      "target":"{{ request.scheme }}://{{ request.get_host }}/?q={search_term_string}",
+      "query-input":"required name=search_term_string"
+    }
+  }
+  </script>
+  {% endif %}
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <a href="#main-content" class="skip-link">Saltar al contenido</a>
+
+  {# ======= NAVBAR ======= #}
+  <nav class="navbar navbar-expand-lg navbar-dark fixed-top" id="mainNav">
+    <div class="container">
+      <a class="navbar-brand animate-in" href="/"><i class="bi bi-megaphone-fill me-2" aria-hidden="true"></i>Publicalo</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Alternar navegación"><span class="navbar-toggler-icon"></span></button>
+
+      <div class="collapse navbar-collapse" id="navbarContent">
+        <form id="searchForm" class="d-flex ms-auto me-3 my-2 my-lg-0 animate-in delay-1" role="search" method="get" action="/">
+          <div class="input-group input-group-sm">
+            <input class="form-control" type="search" name="q" placeholder="¿Qué estás buscando?" value="{{ request.GET.q }}" aria-label="Buscar anuncios">
+            <button class="btn btn-primary" type="submit" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
+          </div>
+        </form>
+
+        <div class="d-flex align-items-center gap-2 ms-md-3 flex-wrap animate-in delay-2">
+          <button id="themeToggle" class="btn btn-sm btn-outline-light" type="button" title="Cambiar tema" aria-label="Cambiar tema claro/oscuro"><i class="bi bi-sun-fill" aria-hidden="true"></i></button>
+          <a class="btn btn-primary" href="{% url 'App1:publicar' %}" aria-label="Publicar nuevo anuncio"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Publicar</a>
+
+          <div class="dropdown">
+            <button class="btn btn-outline-light dropdown-toggle d-flex align-items-center" type="button" id="toolsDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">
+              <i class="bi bi-tools me-1" aria-hidden="true"></i><span id="cmpCountBadge" class="badge bg-primary ms-1 d-none">0</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="toolsDropdown">
+              <li>
+                <a class="dropdown-item d-flex align-items-center justify-content-between" href="{% url 'App1:comparar' %}">
+                  <div><i class="bi bi-arrow-left-right me-2" aria-hidden="true"></i>Comparador</div>
+                  <span id="cmpCountMenu" class="badge bg-primary ms-2 d-none">0</span>
+                </a>
+              </li>
+              <li><hr class="dropdown-divider"></li>
+              <li><a class="dropdown-item" href="/herramientas/transferencia/"><i class="bi bi-calculator me-2" aria-hidden="true"></i>Calculadora de transferencia</a></li>
+            </ul>
+          </div>
+
+          {% if request.user.is_authenticated %}
+            <a class="btn btn-outline-light position-relative" href="{% url 'mensajeria:inbox' %}" title="Mensajes" aria-label="Ver mensajes">
+              <i class="bi bi-chat-dots" aria-hidden="true"></i>
+              {% if unread_total|default:0 %}
+                <span class="badge rounded-pill bg-primary position-absolute top-0 start-100 translate-middle">{{ unread_total }}</span>
+              {% endif %}
+            </a>
+
+            <a class="btn btn-outline-light position-relative" href="{% url 'App1:favoritos' %}" title="Mis favoritos" aria-label="Ver favoritos">
+              <i class="bi bi-heart" aria-hidden="true"></i>
+              {% count_favoritos request.user as fav_count %}
+              <span id="favCounter" class="badge rounded-pill bg-primary position-absolute top-0 start-100 translate-middle">{{ fav_count }}</span>
+            </a>
+
+            <div class="dropdown">
+              <button class="btn btn-outline-light dropdown-toggle" type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-person-circle me-1" aria-hidden="true"></i>{{ request.user.username|truncatechars:12 }}
+              </button>
+              <ul class="dropdown-menu dropdown-menu-end shadow" aria-labelledby="userDropdown">
+                <li><a class="dropdown-item" href="{% url 'App1:mis_anuncios' %}"><i class="bi bi-grid me-2" aria-hidden="true"></i>Mis anuncios</a></li>
+                <li><a class="dropdown-item" href="{% url 'App1:vendedor' request.user.username %}"><i class="bi bi-person me-2" aria-hidden="true"></i>Mi perfil</a></li>
+
+                {% if request.user|is_editor %}
+                  <li><hr class="dropdown-divider"></li>
+                  <li><a class="dropdown-item" href="{% url 'editor:dashboard' %}"><i class="bi bi-shield-lock me-2" aria-hidden="true"></i>Panel Editor</a></li>
+                {% endif %}
+
+                {% if request.user.is_staff %}
+                  <li><a class="dropdown-item" href="/admin/"><i class="bi bi-gear me-2" aria-hidden="true"></i>Administración (Django)</a></li>
+                {% endif %}
+
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                  <form method="post" action="{% url 'logout' %}" class="d-inline m-0 p-0">
+                    {% csrf_token %}
+                    <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2" aria-hidden="true"></i>Cerrar sesión</button>
+                  </form>
+                </li>
+              </ul>
+            </div>
+          {% else %}
+            <a class="btn btn-outline-light" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Ingresar</a>
+            <a class="btn btn-primary" href="{% url 'signup' %}"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Crear cuenta</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  {# ======= MAIN ======= #}
+  <main id="main-content" class="container flex-grow-1 mt-5 pt-4">
+
+    {% if messages %}
+      <div class="mb-4">
+        {% for message in messages %}
+          <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show mb-3" role="alert">
+            <div class="d-flex align-items-center">
+              <i class="bi {% if message.tags == 'success' %}bi-check-circle-fill text-success{% elif message.tags == 'error' or message.tags == 'danger' %}bi-exclamation-circle-fill text-danger{% elif message.tags == 'warning' %}bi-exclamation-triangle-fill text-warning{% else %}bi-info-circle-fill text-info{% endif %} me-2" aria-hidden="true"></i>
+              <div>{{ message }}</div>
+            </div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    {# ====== DESTACADOS (Home) con cache por usuario ====== #}
+    {% block featured_section %}
+    {% if featured_products %}
+      {% cache 60 featured_section request.user.pk %}
+      <section class="featured-section" aria-labelledby="titulo-destacados-home">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h2 id="titulo-destacados-home" class="section-title mb-0">⭐ Destacados</h2>
+          <a href="{% url 'App1:destacados' %}" class="btn btn-outline-light btn-sm">
+            Ver todos <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+          </a>
+        </div>
+
+        <div class="row">
+          {% for p in featured_products %}
+          <div class="col-xl-3 col-lg-4 col-md-6 mb-4">
+            <div class="card featured-card h-100 position-relative">
+
+              {% if request.user.is_authenticated %}
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-light fav-toggle position-absolute top-0 end-0 m-2 px-2 py-1"
+                data-id="{{ p.id }}"
+                data-url="{% url 'App1:toggle_favorito' p.id %}"
+                aria-label="{% if p.is_fav %}Quitar de favoritos{% else %}Agregar a favoritos{% endif %}"
+                title="{% if p.is_fav %}Quitar de favoritos{% else %}Agregar a favoritos{% endif %}">
+                <span class="fav-emoji">{% if p.is_fav %}❤️{% else %}🤍{% endif %}</span>
+              </button>
+              {% endif %}
+
+              <a class="text-decoration-none text-reset" href="{% url 'App1:detalle' p.slug %}">
+                {% if p.portada %}
+                  <img
+                    src="{{ p.portada.url }}"
+                    class="card-img-top"
+                    alt="{{ p.titulo }}"
+                    loading="lazy" decoding="async"
+                    width="640" height="360"
+                    srcset="{{ p.portada.url }} 640w"
+                    sizes="(max-width: 576px) 100vw, (max-width: 992px) 50vw, 25vw">
+                {% else %}
+                  {% for img in p.imagenes.all %}
+                    {% if forloop.first %}
+                      <img
+                        src="{{ img.imagen.url }}"
+                        class="card-img-top"
+                        alt="{{ p.titulo }}"
+                        loading="lazy" decoding="async"
+                        width="640" height="360"
+                        srcset="{{ img.imagen.url }} 640w"
+                        sizes="(max-width: 576px) 100vw, (max-width: 992px) 50vw, 25vw">
+                    {% endif %}
+                  {% empty %}
+                    <img src="{% static 'img/og-default.jpg' %}" class="card-img-top" alt="{{ p.titulo }}" width="640" height="360" loading="lazy" decoding="async">
+                  {% endfor %}
+                {% endif %}
+              </a>
+
+              <div class="card-body d-flex flex-column">
+                <a class="text-decoration-none text-reset" href="{% url 'App1:detalle' p.slug %}">
+                  <h5 class="card-title mb-1">{{ p.titulo|truncatechars:70 }}</h5>
+                </a>
+
+                {% if p.precio %}
+                  <div class="card-price">{{ p.precio|moneda:p.moneda }}</div>
+                {% endif %}
+
+                <div class="card-location">
+                  <i class="bi bi-geo-alt" aria-hidden="true"></i>
+                  {% if p.ciudad or p.provincia or p.pais %}
+                    {{ p.ciudad }}{% if p.provincia %}, {{ p.provincia }}{% endif %}{% if p.pais %}, {{ p.pais }}{% endif %}
+                  {% else %}Ubicación no especificada{% endif %}
+                </div>
+
+                <div class="mt-auto">
+                  <div class="card-stats text-secondary small">
+                    <div class="d-flex align-items-center gap-3">
+                      <span class="d-inline-flex align-items-center gap-1"><i class="bi bi-eye" aria-hidden="true"></i> {{ p.vistas|default:0 }}</span>
+                      {% if p.categoria %}<span class="badge-soft">{{ p.categoria.nombre }}</span>{% endif %}
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-light"
+                      data-compare-add
+                      data-id="{{ p.id }}"
+                      data-title="{{ p.titulo|escape }}"
+                      data-url="{% url 'App1:detalle' p.slug %}"
+                      data-img="{% if p.portada %}{{ p.portada.url }}{% endif %}"
+                      aria-label="Agregar {{ p.titulo|striptags|truncatechars:50 }} al comparador">
+                      Comparar
+                    </button>
+                  </div>
+
+                  <div class="d-grid gap-2 mt-3">
+                    <a href="{% url 'App1:detalle' p.slug %}" class="btn btn-primary">
+                      <i class="bi bi-eye me-1" aria-hidden="true"></i> Ver Detalles
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endcache %}
+    {% endif %}
+    {% endblock %}
+
+    {# Contenido específico de cada página #}
+    {% block content %}{% endblock %}
+  </main>
+
+  {# ======= FOOTER ======= #}
+  <footer class="mt-auto py-5">
+    <div class="container">
+      <div class="row">
+        <div class="col-lg-4 mb-4 mb-lg-0">
+          <h5 class="text-white mb-4"><i class="bi bi-megaphone-fill me-2" aria-hidden="true"></i>Publicalo</h5>
+          <p class="text-secondary">La plataforma más simple y rápida para comprar, vender y conectar con tu comunidad.</p>
+          <div class="d-flex gap-3 mt-3">
+            <a href="#" class="text-secondary fs-5" aria-label="Facebook"><i class="bi bi-facebook" aria-hidden="true"></i></a>
+            <a href="#" class="text-secondary fs-5" aria-label="Twitter"><i class="bi bi-twitter" aria-hidden="true"></i></a>
+            <a href="#" class="text-secondary fs-5" aria-label="Instagram"><i class="bi bi-instagram" aria-hidden="true"></i></a>
+          </div>
+        </div>
+        <div class="col-lg-2 col-md-4 mb-4 mb-md-0">
+          <h6 class="text-white mb-4">Navegación</h6>
+          <ul class="nav flex-column">
+            <li class="nav-item mb-2"><a href="/" class="nav-link text-secondary p-0">Inicio</a></li>
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Categorías</a></li>
+            <li class="nav-item mb-2"><a href="{% url 'App1:destacados' %}" class="nav-link text-secondary p-0">Destacados</a></li>
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Nuevos</a></li>
+          </ul>
+        </div>
+        <div class="col-lg-2 col-md-4 mb-4 mb-md-0">
+          <h6 class="text-white mb-4">Ayuda</h6>
+          <ul class="nav flex-column">
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Cómo publicar</a></li>
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Preguntas frecuentes</a></li>
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Seguridad</a></li>
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Contacto</a></li>
+          </ul>
+        </div>
+        <div class="col-lg-2 col-md-4">
+          <h6 class="text-white mb-4">Legal</h6>
+          <ul class="nav flex-column">
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Términos de uso</a></li>
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Privacidad</a></li>
+            <li class="nav-item mb-2"><a href="#" class="nav-link text-secondary p-0">Cookies</a></li>
+          </ul>
+        </div>
+      </div>
+      <hr class="my-4 border-secondary">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-center">
+        <p class="text-secondary mb-2 mb-md-0">© {% now "Y" %} Publicalo. Todos los derechos reservados.</p>
+        <div class="d-flex align-items-center">
+          <span class="text-secondary me-3 small">Hecho con</span><i class="bi bi-heart-fill text-danger mx-1" aria-hidden="true"></i><span class="text-secondary ms-1 small">para la comunidad</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  {# ======= SCRIPTS ======= #}
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+          integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+          crossorigin="anonymous"></script>
+
+  <script>
+    // Disponible global para utilidades (ej. compare.js)
+    window.APP_STATIC = { placeholder: "{% static 'img/og-default.jpg' %}" };
+
+    // Tema claro/oscuro + colorScheme del documento
+    (function(){
+      const key='theme';
+      const root=document.documentElement;
+      const btn=document.getElementById('themeToggle');
+      const icon=btn?btn.querySelector('i'):null;
+      const systemDark=window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const saved=localStorage.getItem(key);
+      const initial=saved||(systemDark?'dark':'light');
+      apply(initial);
+
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',e=>{
+        if(!localStorage.getItem(key)){ apply(e.matches?'dark':'light'); }
+      });
+
+      if(btn){
+        btn.addEventListener('click',()=>{
+          const v=root.dataset.theme==='dark'?'light':'dark';
+          localStorage.setItem(key,v); apply(v);
+        });
+      }
+
+      function apply(mode){
+        root.dataset.theme=mode;
+        document.documentElement.style.colorScheme = (mode==='light' ? 'light' : 'dark');
+        if(icon){
+          if(mode==='dark'){ icon.className='bi bi-sun-fill'; btn.setAttribute('aria-label','Cambiar a modo claro'); }
+          else { icon.className='bi bi-moon-fill'; btn.setAttribute('aria-label','Cambiar a modo oscuro'); }
+        }
+      }
+    })();
+
+    // Navbar efecto scroll
+    (function(){
+      const navbar=document.getElementById('mainNav');
+      if(!navbar) return;
+      window.addEventListener('scroll',()=>{ navbar.classList.toggle('scrolled', window.scrollY>50); });
+    })();
+
+    // CSRF helper global
+    function getCookie(name){
+      let cookieValue=null;
+      if(document.cookie&&document.cookie!==''){
+        const cookies=document.cookie.split(';');
+        for(let i=0;i<cookies.length;i++){
+          const cookie=cookies[i].trim();
+          if(cookie.substring(0,name.length+1)===(name+'=')){
+            cookieValue=decodeURIComponent(cookie.substring(name.length+1));
+            break;
+          }
+        }
+      }
+      return cookieValue;
+    }
+    window.__csrftoken = getCookie('csrftoken') || '';
+
+    // Fav counter pulso + toggle
+    window.addEventListener('fav:count',(ev)=>{
+      const badge=document.getElementById('favCounter'); if(!badge) return;
+      const n=(ev.detail&&typeof ev.detail.count!=='undefined')?ev.detail.count:null;
+      if(n!==null){
+        badge.textContent=n; badge.classList.add('pulse'); setTimeout(()=>badge.classList.remove('pulse'),600);
+      }
+    });
+
+    // Escuchar cantidad en comparador (si compare.js emite el evento)
+    window.addEventListener('compare:count', (ev) => {
+      const n = ev.detail && typeof ev.detail.count !== 'undefined' ? ev.detail.count : null;
+      const chip = document.getElementById('cmpCountBadge');
+      const chip2 = document.getElementById('cmpCountMenu');
+      if (n === null) return;
+      [chip, chip2].forEach(el=>{
+        if(!el) return;
+        el.textContent = n;
+        el.classList.toggle('d-none', n<=0);
+      });
+    });
+
+    // Toggle favoritos (GLOBAL)
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.fav-toggle');
+      if (!btn) return;
+      e.preventDefault();
+      try {
+        const url = btn.getAttribute('data-url');
+        await fetch(url, { method: 'POST', headers: {'X-CSRFToken': getCookie('csrftoken')} });
+        const emoji = btn.querySelector('.fav-emoji');
+        const counter = document.getElementById('favCounter');
+        const add = emoji.textContent.trim() === '🤍';
+        emoji.textContent = add ? '❤️' : '🤍';
+        btn.setAttribute('aria-label', add ? 'Quitar de favoritos' : 'Agregar a favoritos');
+        btn.setAttribute('title', add ? 'Quitar de favoritos' : 'Agregar a favoritos');
+        if (counter) counter.textContent = Math.max(0,(parseInt(counter.textContent||'0',10) + (add?1:-1)));
+      } catch (err) { console.error(err); }
+    });
+
+    // Cerrar menú al navegar en mobile
+    document.addEventListener('DOMContentLoaded', function(){
+      document.body.classList.add('loaded');
+      const navLinks=document.querySelectorAll('.nav-link');
+      const navbarCollapse=document.getElementById('navbarContent');
+      if(navbarCollapse){
+        navLinks.forEach(link=>{
+          link.addEventListener('click', ()=>{
+            if(navbarCollapse.classList.contains('show')){
+              const bsCollapse=new bootstrap.Collapse(navbarCollapse);
+              bsCollapse.hide();
+            }
+          });
+        });
+      }
+    });
+  </script>
+
+  {# Comparador (v2) #}
+  <script src="{% static 'js/compare.js' %}?v={{ ver }}" defer></script>
+
+  {% block extra_js %}{% endblock %}
+</body>
+</html>
+{% endwith %}

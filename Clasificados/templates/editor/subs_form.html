@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Editor — {% if is_edit %}Editar{% else %}Nueva{% endif %} suscripción{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/editor.css' %}">
+{% endblock %}
+
+{% block extra_js %}
+<script>document.body.setAttribute('data-editor-panel','');</script>
+{% endblock %}
+
+{% block content %}
+<a class="btn btn-sm btn-outline-light mb-3" href="{% url 'editor:subs_list' %}">← Volver</a>
+
+<div class="card text-dark">
+  <div class="card-body">
+    <h1 class="h6 mb-3">{% if is_edit %}Editar{% else %}Nueva{% endif %} suscripción</h1>
+
+    <form method="post" class="row g-3">
+      {% csrf_token %}
+      <div class="col-md-4">
+        <label class="form-label">Usuario</label>
+        {{ form.user }}
+        {% if form.user.errors %}<div class="text-danger small">{{ form.user.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Plan</label>
+        {{ form.plan }}
+        {% if form.plan.errors %}<div class="text-danger small">{{ form.plan.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="col-md-4 d-flex align-items-end">
+        <div class="form-check">
+          {{ form.is_active }} <label class="form-check-label ms-1">Activa</label>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <label class="form-label">Inicio</label>
+        {{ form.starts_at }}
+        {% if form.starts_at.errors %}<div class="text-danger small">{{ form.starts_at.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Fin (opcional)</label>
+        {{ form.ends_at }}
+        {% if form.ends_at.errors %}<div class="text-danger small">{{ form.ends_at.errors|striptags }}</div>{% endif %}
+      </div>
+
+      <div class="col-12">
+        <label class="form-label">Notas</label>
+        {{ form.notes }}
+        {% if form.notes.errors %}<div class="text-danger small">{{ form.notes.errors|striptags }}</div>{% endif %}
+      </div>
+
+      <div class="col-12">
+        <button class="btn btn-primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+{% load static %}
+{% load humanize %}
+{% load thumbnails %}
+{% load ui_fmt %}
+{% load editor_perms %}
+{% load utils_extras %}
+{% load moneda %}
+
+{% block title %}{{ display_name }} | Perfil del vendedor{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}">
+{% endblock %}
+
+{% block content %}
+
+<div class="container py-4">
+
+  {# ===== Banner de perfil (hero) ===== #}
+  <section class="profile-hero p-3 p-md-4 mb-4">
+    <div class="row g-3 align-items-center">
+      <div class="col-auto">
+        {% if perfil and perfil.avatar %}
+          <img
+            class="avatar-xl rounded-circle shadow-sm"
+            src="{{ perfil.avatar|thumb:'sm' }}"
+            srcset="{% srcset perfil.avatar 'xs,sm,md' %}"
+            sizes="{% sizes_attr %}"
+            alt="Avatar de {{ display_name }}"
+            loading="lazy" decoding="async">
+        {% else %}
+          <div class="avatar-xl rounded-circle bg-light d-flex align-items-center justify-content-center shadow-sm">
+            <span class="text-muted fs-3">{{ display_name|first|upper }}</span>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="col">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h1 class="h3 mb-0">{{ display_name }}</h1>
+          {% if vendedor_es_premium %}
+            <span class="badge bg-gradient-premium">PREMIUM</span>
+          {% endif %}
+          {% if perfil_verifs.email %}<span class="badge bg-soft-success"><i class="bi bi-check-circle-fill me-1"></i>Email verificado</span>{% endif %}
+          {% if perfil_verifs.phone %}<span class="badge bg-soft-success"><i class="bi bi-check-circle-fill me-1"></i>Teléfono verificado</span>{% endif %}
+          {% if perfil_verifs.doc %}<span class="badge bg-soft-success"><i class="bi bi-check-circle-fill me-1"></i>Documentación</span>{% endif %}
+        </div>
+
+        <div class="text-muted mt-1 small">
+          @{{ vendedor.username }}
+          {% if stats.total_publicaciones %} • {{ stats.total_publicaciones }} publicaciones{% endif %}
+          {% if vendedor_promedio %}
+            • <span class="rating">
+                <span class="stars" style="--value: {{ vendedor_promedio|stringformat:'.1f' }};"></span>
+              </span>
+            <span class="align-middle">{{ vendedor_promedio|floatformat:1 }}/5 ({{ vendedor_cantidad }} valoraciones)</span>
+          {% endif %}
+        </div>
+
+        {% if perfil and perfil.bio %}
+          <p class="mt-2 mb-0">{{ perfil.bio }}</p>
+        {% endif %}
+      </div>
+
+      <div class="col-12 col-md-auto ms-auto">
+        {% if contact_visible and perfil_cta_href %}
+          <a class="btn btn-success w-100 w-md-auto" href="{{ perfil_cta_href }}" target="_blank" rel="noopener nofollow">
+            <i class="bi bi-whatsapp me-2"></i>{{ perfil_cta_label|default:"Contactar por WhatsApp" }}
+          </a>
+        {% else %}
+          <button class="btn btn-outline-secondary w-100 w-md-auto" disabled title="Disponible con Premium">
+            <i class="bi bi-lock me-2"></i>Contacto privado
+          </button>
+        {% endif %}
+      </div>
+    </div>
+
+    {# Toolbar glass para estado / cobertura / redes #}
+    <div class="profile-toolbar mt-3 d-flex flex-wrap gap-3 align-items-center">
+      {% if horario_status.has_schedule %}
+        <span class="badge px-3 py-2 status-pill {% if horario_status.is_open %}is-open{% else %}is-closed{% endif %}">
+          <span class="dot me-2"></span>{{ horario_status.label }}
+        </span>
+        <span class="text-muted">{{ horario_status.detail }}</span>
+      {% else %}
+        <span class="badge px-3 py-2 status-pill is-nah"><span class="dot me-2"></span>Sin horarios</span>
+      {% endif %}
+
+      {% if perfil_cobertura %}
+        <span class="vr mx-2 d-none d-md-inline"></span>
+        <span class="text-muted"><i class="bi bi-geo-alt me-1"></i>{{ perfil_cobertura }}</span>
+      {% endif %}
+
+      {% if perfil and perfil.social_links %}
+        <span class="vr mx-2 d-none d-md-inline"></span>
+        <div class="d-flex align-items-center gap-2 socials">
+          {% if perfil.social_links.web %}<a href="{{ perfil.social_links.web }}" target="_blank" rel="noopener nofollow" class="text-decoration-none" aria-label="Sitio web"><i class="bi bi-globe2"></i></a>{% endif %}
+          {% if perfil.social_links.instagram %}<a href="{{ perfil.social_links.instagram }}" target="_blank" rel="noopener nofollow" aria-label="Instagram"><i class="bi bi-instagram"></i></a>{% endif %}
+          {% if perfil.social_links.facebook %}<a href="{{ perfil.social_links.facebook }}" target="_blank" rel="noopener nofollow" aria-label="Facebook"><i class="bi bi-facebook"></i></a>{% endif %}
+          {% if perfil.social_links.tiktok %}<a href="{{ perfil.social_links.tiktok }}" target="_blank" rel="noopener nofollow" aria-label="TikTok"><i class="bi bi-tiktok"></i></a>{% endif %}
+          {% if perfil.social_links.x_twitter %}<a href="{{ perfil.social_links.x_twitter }}" target="_blank" rel="noopener nofollow" aria-label="X (Twitter)"><i class="bi bi-twitter-x"></i></a>{% endif %}
+          {% if perfil.social_links.youtube %}<a href="{{ perfil.social_links.youtube }}" target="_blank" rel="noopener nofollow" aria-label="YouTube"><i class="bi bi-youtube"></i></a>{% endif %}
+          {% if perfil.social_links.linkedin %}<a href="{{ perfil.social_links.linkedin }}" target="_blank" rel="noopener nofollow" aria-label="LinkedIn"><i class="bi bi-linkedin"></i></a>{% endif %}
+          {% if perfil.social_links.telegram %}<a href="{{ perfil.social_links.telegram }}" target="_blank" rel="noopener nofollow" aria-label="Telegram"><i class="bi bi-telegram"></i></a>{% endif %}
+        </div>
+      {% endif %}
+    </div>
+
+    {# Detalle de horarios (opcional) #}
+    {% if horario_status.has_schedule %}
+      <div class="mt-2">
+        <details>
+          <summary class="small text-muted pointer">Ver horarios de la semana</summary>
+          <div class="row row-cols-2 row-cols-md-4 g-2 mt-2 small">
+            {% for code, label in week_labels %}
+              {% with rngs=horario_status.week_ranges|get_item:code %}
+                <div class="col">
+                  <div class="p-2 rounded border bg-white h-100">
+                    <div class="fw-semibold text-muted text-uppercase small">{{ label }}</div>
+                    {% if rngs %}
+                      {% for r in rngs %}<div>{{ r.0 }}–{{ r.1 }}</div>{% endfor %}
+                    {% else %}
+                      <div class="text-muted">Cerrado</div>
+                    {% endif %}
+                  </div>
+                </div>
+              {% endwith %}
+            {% endfor %}
+          </div>
+        </details>
+      </div>
+    {% endif %}
+  </section>
+
+  <div class="row g-4">
+    {# Col izquierda: info #}
+    <div class="col-12 col-lg-4">
+      {% if perfil_pagos %}
+        <div class="card mb-4 card-hover">
+          <div class="card-header bg-white"><strong>Medios de pago</strong></div>
+          <div class="card-body d-flex flex-wrap gap-2">
+            {% for p in perfil_pagos %}<span class="chip">{{ p }}</span>{% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if perfil_servicios %}
+        <div class="card mb-4 card-hover">
+          <div class="card-header bg-white"><strong>Servicios / especialidades</strong></div>
+          <div class="card-body d-flex flex-wrap gap-2">
+            {% for s in perfil_servicios %}<span class="chip chip-alt">{{ s }}</span>{% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      {% if perfil_politica %}
+        <div class="card mb-4 card-hover">
+          <div class="card-header bg-white"><strong>Políticas</strong></div>
+          <div class="card-body"><p class="mb-0">{{ perfil_politica }}</p></div>
+        </div>
+      {% endif %}
+
+      <div class="card mb-4 card-hover">
+        <div class="card-header bg-white d-flex align-items-center justify-content-between">
+          <strong>Reputación</strong>
+          <a class="small" href="{% url 'App1:vendedor_valoraciones' vendedor.username %}">Ver todas</a>
+        </div>
+        <div class="card-body">
+          {% if vendedor_cantidad %}
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <div class="rating"><span class="stars lg" style="--value: {{ vendedor_promedio|stringformat:'.1f' }};"></span></div>
+              <div class="fw-semibold">{{ vendedor_promedio|floatformat:1 }}/5</div>
+              <div class="text-muted small">({{ vendedor_cantidad }} valoraciones)</div>
+            </div>
+            <ul class="list-unstyled mb-0">
+              {% for rev in ultimas_valoraciones %}
+                <li class="mb-3">
+                  <div class="small text-muted">{{ rev.comprador.username }} • {{ rev.creado|naturaltime }}</div>
+                  <div class="fw-semibold">{{ rev.titulo|default:"" }}</div>
+                  <div>{% firstof rev.comentario rev.texto "" %}</div>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted mb-2">Aún no tiene valoraciones.</p>
+          {% endif %}
+          {% if can_review %}
+            <a class="btn btn-outline-primary btn-sm mt-2" href="{% url 'App1:vendedor_valorar' vendedor.username %}{% if preselect_ad %}?ad={{ preselect_ad }}{% endif %}">Dejar una valoración</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card card-hover">
+        <div class="card-header bg-white"><strong>Estado del perfil</strong></div>
+        <div class="card-body">
+          <div class="progress mb-2" style="height: 10px;">
+            <div class="progress-bar" role="progressbar" style="width: {{ perfil_score|default:0 }}%;"></div>
+          </div>
+          <div class="small text-muted">Completitud: {{ perfil_score|default:0 }}%</div>
+          {% if viewer_is_owner %}
+            <a class="btn btn-link btn-sm px-0 mt-2" href="{% url 'App1:editar_perfil' %}"><i class="bi bi-pencil-square me-1"></i>Editar perfil</a>
+          {% elif request.user|is_editor %}
+            <a class="btn btn-link btn-sm px-0 mt-2" href="{% url 'App1:editar_perfil' %}"><i class="bi bi-shield-check me-1"></i>Editar (Editor)</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    {# Col derecha: Anuncios #}
+    <div class="col-12 col-lg-8">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 class="h5 mb-0">Publicaciones</h2>
+        <div class="small text-muted">
+          {% if anuncios %}{{ anuncios.paginator.count }} resultado{{ anuncios.paginator.count|pluralize:"s" }}{% else %}0 resultados{% endif %}
+        </div>
+      </div>
+
+      {% if anuncios %}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3">
+          {% for a in anuncios %}
+            <div class="col">
+              <div class="card h-100 product-card card-hover">
+                <a href="{{ a.get_absolute_url }}" class="ratio ratio-4x3 card-img-top overflow-hidden" aria-label="{{ a.titulo }}">
+                  {% if a.portada %}
+                    <img loading="lazy" decoding="async"
+                         src="{{ a.portada|thumb:'md' }}"
+                         srcset="{% srcset a.portada 'sm,md,lg' %}"
+                         sizes="{% sizes_attr %}"
+                         alt="{{ a.titulo }}" class="object-fit-cover">
+                  {% else %}
+                    {% with first=a.imagenes.all|first %}
+                      {% if first %}
+                        {% with img=first.imagen %}
+                          <img loading="lazy" decoding="async"
+                               src="{{ img|thumb:'md' }}"
+                               srcset="{% srcset img 'sm,md,lg' %}"
+                               sizes="{% sizes_attr %}"
+                               alt="{{ a.titulo }}" class="object-fit-cover">
+                        {% endwith %}
+                      {% else %}
+                        <img loading="lazy" decoding="async" src="{% static 'img/og-default.jpg' %}" alt="{{ a.titulo }}" class="object-fit-cover">
+                      {% endif %}
+                    {% endwith %}
+                  {% endif %}
+                </a>
+                <div class="card-body d-flex flex-column">
+                  <div class="d-flex align-items-start justify-content-between gap-2">
+                    <h3 class="h6 mb-1 flex-grow-1">
+                      <a href="{{ a.get_absolute_url }}" class="stretched-link text-decoration-none text-body">{{ a.titulo }}</a>
+                    </h3>
+                    <form method="post" action="{% url 'App1:toggle_favorito' a.id %}" class="fav-form ms-1">
+                      {% csrf_token %}
+                      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                      <button type="submit" class="btn btn-like {% if a.is_fav %}active{% endif %}" aria-label="Favorito">
+                        <i class="bi {% if a.is_fav %}bi-heart-fill{% else %}bi-heart{% endif %}"></i>
+                      </button>
+                    </form>
+                  </div>
+
+                  <div class="fw-semibold mb-1">
+                    {% if a.moneda %}
+                      {{ a|money }}
+                    {% else %}
+                      {{ a.precio|moneda:"ARS" }}
+                    {% endif %}
+                  </div>
+                  <div class="text-muted small mb-2">
+                    {{ a.categoria.nombre }}{% if a.subcategoria %} • {{ a.subcategoria.nombre }}{% endif %}
+                  </div>
+
+                  {% if a.es_destacado %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis w-fit-content">Destacado</span>
+                  {% endif %}
+                </div>
+                <div class="card-footer bg-white d-flex justify-content-between small text-muted">
+                  <span><i class="bi bi-clock me-1"></i>{{ a.creado|naturaltime }}</span>
+                  <span><i class="bi bi-eye me-1"></i>{{ a.vistas|default:0|intcomma }}</span>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if anuncios.paginator.num_pages > 1 %}
+          <nav class="mt-3" aria-label="Paginación">
+            <ul class="pagination pagination-sm mb-0">
+              {% if anuncios.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ anuncios.previous_page_number }}">&laquo;</a></li>
+              {% else %}
+                <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+              {% endif %}
+              {% for i in anuncios.paginator.page_range %}
+                {% if i == anuncios.number %}
+                  <li class="page-item active"><span class="page-link">{{ i }}</span></li>
+                {% elif i <= 2 or i > anuncios.paginator.num_pages|add:'-2' or i|add:'-2' <= anuncios.number <= i|add:'2' %}
+                  <li class="page-item"><a class="page-link" href="?page={{ i }}">{{ i }}</a></li>
+                {% elif forloop.first or forloop.last %}
+                  <li class="page-item disabled"><span class="page-link">…</span></li>
+                {% endif %}
+              {% endfor %}
+              {% if anuncios.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ anuncios.next_page_number }}">&raquo;</a></li>
+              {% else %}
+                <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+              {% endif %}
+            </ul>
+          </nav>
+        {% endif %}
+      {% else %}
+        <div class="alert alert-light border text-muted">Este vendedor no tiene publicaciones activas.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{# ===== JSON-LD ===== #}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  "name": "{{ display_name|escapejs }}",
+  "url": "{{ request.build_absolute_uri|escapejs }}",
+  {% if perfil and perfil.ciudad %}
+  "address": { "addressLocality": "{{ perfil.ciudad|escapejs }}" },
+  {% endif %}
+  "sameAs": {{ perfil_same_as|default:"[]"|safe }},
+  "openingHoursSpecification": {{ opening_hours_schema_json|default:"[]"|safe }},
+  "aggregateRating": {% if vendedor_cantidad %}{ "@type": "AggregateRating", "ratingValue": {{ vendedor_promedio|stringformat:'.1f' }}, "reviewCount": {{ vendedor_cantidad }} }{% else %}null{% endif %}
+}
+</script>
+
+{# ===== Mini JS favoritos (AJAX progresivo) ===== #}
+<script>
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.fav-form .btn-like');
+  if (!btn) return;
+  const form = btn.closest('form');
+  e.preventDefault();
+  try {
+    const resp = await fetch(form.action, {method: 'POST', body: new FormData(form), headers: {'X-Requested-With':'XMLHttpRequest'}});
+    const data = await resp.json();
+    if (data.ok) {
+      btn.classList.toggle('active', !!data.added);
+      const icon = btn.querySelector('i');
+      if (icon) icon.className = data.added ? 'bi bi-heart-fill' : 'bi bi-heart';
+    } else {
+      form.submit();
+    }
+  } catch {
+    form.submit();
+  }
+});
+</script>
+
+{% endblock %}
+
+{% block extra_js %}{% endblock %}
